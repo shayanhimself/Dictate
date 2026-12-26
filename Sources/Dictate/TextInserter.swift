@@ -15,11 +15,13 @@ enum TextInserter {
     /// When we last pasted, in system uptime.
     private(set) static var lastPasteTime: TimeInterval = 0
 
-    static func insert(_ text: String) async -> Outcome {
+    /// - Parameter onOutcome: called as soon as the text is pasted or copied, before the clipboard is restored.
+    static func insert(_ text: String, onOutcome: (Outcome) -> Void) async {
         // Secure input is on while a password field has focus. Never type there.
         guard !IsSecureEventInputEnabled(), AXIsProcessTrusted() else {
             copy(text)
-            return .copiedOnly
+            onOutcome(.copiedOnly)
+            return
         }
 
         let pasteboard = NSPasteboard.general
@@ -38,6 +40,8 @@ enum TextInserter {
             event?.post(tap: .cghidEventTap)
         }
 
+        onOutcome(.pasted)
+
         // The target app reads the clipboard a moment later, so wait before restoring it.
         try? await Task.sleep(for: .milliseconds(800))
         // Leave the clipboard alone if something else was copied meanwhile.
@@ -45,7 +49,6 @@ enum TextInserter {
             pasteboard.clearContents()
             pasteboard.writeObjects(saved)
         }
-        return .pasted
     }
 
     static func copy(_ text: String) {

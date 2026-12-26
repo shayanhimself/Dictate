@@ -8,14 +8,11 @@ import Testing
         range.map { PreviewWord(text: "w\($0)", start: Double($0)) }
     }
 
-    @Test func wordsSettleOnceTwoUpdatesAgree() {
+    @Test func latestUpdateReplacesTheLastWords() {
         var transcript = PreviewTranscript()
         _ = transcript.update(words(0..<2), end: 2)
-        #expect(transcript.text == PreviewText(settled: "", pending: "w0 w1"))
-        _ = transcript.update(words(0..<3), end: 3)
-        #expect(transcript.text == PreviewText(settled: "w0 w1", pending: "w2"))
-        _ = transcript.update(words(0..<3), end: 4)
-        #expect(transcript.text == PreviewText(settled: "w0 w1 w2", pending: ""))
+        _ = transcript.update(words(0..<1) + [PreviewWord(text: "new", start: 1)] + words(2..<3), end: 3)
+        #expect(transcript.text == ["w0", "new", "w2"])
     }
 
     @Test func tenMinutesKeepEveryWordWithoutReadingItAll() {
@@ -24,8 +21,7 @@ import Testing
             #expect(Double(end) - transcript.readStart <= 61)
             _ = transcript.update(words(Int(transcript.readStart.rounded(.up))..<end), end: Double(end))
         }
-        let shown = transcript.text.settled + " " + transcript.text.pending
-        #expect(shown == words(0..<600).map(\.text).joined(separator: " "))
+        #expect(transcript.text == words(0..<600).map(\.text))
     }
 
     @Test func textStaysDuringALongPause() {
@@ -34,7 +30,7 @@ import Testing
             let heard = words(0..<10).filter { $0.start >= transcript.readStart }
             _ = transcript.update(heard, end: Double(end))
         }
-        #expect(transcript.text.settled == words(0..<10).map(\.text).joined(separator: " "))
+        #expect(transcript.text == words(0..<10).map(\.text))
     }
 
     @Test func newMicrophoneContinuesTheText() {
@@ -43,6 +39,6 @@ import Testing
         transcript.startNewSegment()
         #expect(transcript.readStart == 0)
         _ = transcript.update(words(5..<6), end: 6)
-        #expect(transcript.text == PreviewText(settled: "w0 w1", pending: "w5"))
+        #expect(transcript.text == ["w0", "w1", "w5"])
     }
 }

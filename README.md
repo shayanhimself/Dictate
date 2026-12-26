@@ -67,9 +67,11 @@ Right ⌘ is the default key. Settings can change it to Right ⌥ or Fn, and tur
   stop it. The text goes to wherever the cursor is when you finish.
 - **Esc** discards the recording and any transcription in progress. The app in front also receives the Esc.
 - Recording stops after 10 minutes and what you said is transcribed. The last 30 seconds count down.
-- A pill at the bottom of the screen shows when Dictate is listening or transcribing, and any problem.
-- The pill also shows your latest words as you speak, in at most two lines. This is a preview: the pasted
-  text comes from a final pass and can differ slightly. Turn it off with **Show Live Text** in the menu.
+- A pill at the bottom of the screen shows when Dictate is listening or transcribing, when the text is pasted,
+  and any problem.
+- The pill also shows your latest words as you speak, on one line that slides along. This is a preview: the
+  pasted text comes from a final pass and can differ slightly. Turn it off with **Show Live Text** in the menu.
+- With **Reduce Motion** on in System Settings, the pill only fades in and out.
 - Text is pasted through the clipboard, which is then restored.
 - In password fields the text is only copied, never typed.
 - 25 European languages, detected automatically.

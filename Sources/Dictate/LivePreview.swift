@@ -1,15 +1,6 @@
 import FluidAudio
 import Foundation
 
-/// What the pill shows while you speak.
-struct PreviewText: Equatable, Sendable {
-    var settled = ""
-    /// The last few words, which may still change.
-    var pending = ""
-
-    var isEmpty: Bool { settled.isEmpty && pending.isEmpty }
-}
-
 struct PreviewWord: Equatable, Sendable {
     let text: String
     /// Seconds from the start of the audio segment.
@@ -28,7 +19,9 @@ struct PreviewTranscript {
     /// Audio before the cut that the model hears for context.
     private static let context: TimeInterval = 2
 
-    private(set) var text = PreviewText()
+    /// Every word so far. The last few may still change.
+    var text: [String] { fixedWords + words.map(\.text) }
+
     private var fixedWords: [String] = []
     private var words: [PreviewWord] = []
     private var cut: TimeInterval = 0
@@ -42,11 +35,7 @@ struct PreviewTranscript {
         let latest = latest.filter { $0.start >= cut }
         // An empty result after real words is a glitch, so keep what is shown.
         guard !latest.isEmpty || words.isEmpty else { return false }
-        // A word is settled once two updates in a row agree on it and everything before it.
-        let settledCount = zip(latest, words).prefix { $0.text == $1.text }.count
         words = latest
-        text.settled = (fixedWords + words.prefix(settledCount).map(\.text)).joined(separator: " ")
-        text.pending = words.dropFirst(settledCount).map(\.text).joined(separator: " ")
 
         guard end - readStart > Self.maximumLength else { return false }
         moveCut(end: end)
@@ -79,7 +68,7 @@ struct PreviewTranscript {
 final class LivePreview {
     private static let interval: Duration = .seconds(1)
 
-    private(set) var text = PreviewText()
+    private(set) var text: [String] = []
     private var task: Task<Void, Never>?
 
     init(recorder: AudioRecorder, transcriber: Transcriber) {

@@ -6,13 +6,15 @@ import SwiftUI
 /// It must never take keyboard focus, or the paste would miss the app the user is in.
 @MainActor
 final class PillPanel: NSPanel {
-    /// The pill sits at the bottom centre of this transparent area and grows upwards,
-    /// so the panel never needs resizing.
-    private static let size = NSSize(width: PillView.width + 8, height: 80)
+    /// The pill sits at the bottom centre of this transparent area, so the panel never needs resizing.
+    private static let size = NSSize(
+        width: PillModel.width + 2 * PillView.margin, height: PillModel.height + 2 * PillView.margin)
     private static let gapAboveDock: CGFloat = 12
 
     private let model = PillModel()
     private var announced = ""
+    /// Takes the panel away once the pill has faded out.
+    private var removal: Task<Void, Never>?
 
     override var canBecomeKey: Bool { false }
     override var canBecomeMain: Bool { false }
@@ -34,20 +36,29 @@ final class PillPanel: NSPanel {
     }
 
     func update(_ state: PillState, level: Float) {
-        if case .listening = state { model.add(level: level) }
-        if state != model.state {
-            model.state = state
-            announce(state)
-        }
-        if state == .hidden {
-            if isVisible {
-                orderOut(nil)
-                model.clearLevels()
-            }
+        announce(state)
+        guard state != .hidden else {
+            hide()
             return
         }
+        removal?.cancel()
+        removal = nil
+        model.reduceMotion = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        model.show(state, level: level)
         moveToMouseScreen()
         if !isVisible { orderFrontRegardless() }
+    }
+
+    private func hide() {
+        guard isVisible, removal == nil else { return }
+        model.leave()
+        removal = Task {
+            try? await Task.sleep(for: .seconds(PillMotion.leave + 0.05))
+            guard !Task.isCancelled else { return }
+            orderOut(nil)
+            model.remove()
+            removal = nil
+        }
     }
 
     private func moveToMouseScreen() {
@@ -56,7 +67,8 @@ final class PillPanel: NSPanel {
         else { return }
         let area = screen.visibleFrame
         let origin = NSPoint(
-            x: (area.midX - Self.size.width / 2).rounded(), y: (area.minY + Self.gapAboveDock).rounded())
+            x: (area.midX - Self.size.width / 2).rounded(),
+            y: (area.minY + Self.gapAboveDock - PillView.margin).rounded())
         if frame.origin != origin { setFrameOrigin(origin) }
     }
 
@@ -68,6 +80,7 @@ final class PillPanel: NSPanel {
             case .listening(let key?, _, _): "Listening. Tap \(key.spokenName) to finish."
             case .listening(nil, _, _): "Listening"
             case .transcribing: "Transcribing"
+            case .pasted: "Pasted"
             case .copied: PillState.copiedText
             case .message(let message): message
             }

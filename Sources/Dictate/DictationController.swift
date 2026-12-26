@@ -10,6 +10,7 @@ final class DictationController: ObservableObject {
     /// Count down for this long before the limit.
     private static let countdownLength: TimeInterval = 30
     private static let messageDuration: Duration = .seconds(2)
+    private static let pastedDuration: Duration = .seconds(1.2)
     private static let tickInterval: TimeInterval = 1.0 / 20
 
     enum ModelState { case loading(Double?), ready, failed(String) }
@@ -91,6 +92,11 @@ final class DictationController: ObservableObject {
     /// Shown in the pill for a moment.
     private var message: PillState? { didSet { stateChanged() } }
     private var messageTimeout: Task<Void, Never>?
+    /// Until then the pill plays its closing animation, even if the text is already pasted.
+    private var closingEnd = Date.distantPast
+    /// The outcome is known, but the closing animation is still playing.
+    private var isClosing = false { didSet { stateChanged() } }
+    private var pillUpdateIsDue = false
 
     func start() {
         hotkey.key = dictateKey
@@ -303,6 +309,7 @@ final class DictationController: ObservableObject {
 
     private func transcribe(_ recording: [AudioSegment]) {
         show(nil)
+        closingEnd = Date(timeIntervalSinceNow: PillMotion.closing)
         // One at a time, in the order they were spoken.
         let previous = lastWork
         let id = UUID()
@@ -329,9 +336,14 @@ final class DictationController: ObservableObject {
             lastText = text
             // From here Esc is too late, and must not cut short restoring the clipboard.
             pending[id] = nil
-            if await TextInserter.insert(text) == .copiedOnly {
-                notice = "Copied. Press ⌘V to paste"
-                show(.copied)
+            await TextInserter.insert(text) { outcome in
+                switch outcome {
+                case .pasted:
+                    show(.pasted)
+                case .copiedOnly:
+                    notice = PillState.copiedText
+                    show(.copied)
+                }
             }
         } catch {
             // Whatever the error, a cancelled dictation needs no explanation.
@@ -353,17 +365,32 @@ final class DictationController: ObservableObject {
 
     private func show(_ newMessage: PillState?) {
         messageTimeout?.cancel()
-        message = newMessage
-        guard newMessage != nil else { return }
+        let delay = newMessage == nil ? 0 : closingEnd.timeIntervalSinceNow
+        isClosing = delay > 0
+        message = isClosing ? nil : newMessage
+        guard let newMessage else { return }
         messageTimeout = Task {
-            try? await Task.sleep(for: Self.messageDuration)
+            if delay > 0 {
+                try? await Task.sleep(for: .seconds(delay))
+                guard !Task.isCancelled else { return }
+                isClosing = false
+                message = newMessage
+            }
+            try? await Task.sleep(for: newMessage == .pasted ? Self.pastedDuration : Self.messageDuration)
             if !Task.isCancelled { message = nil }
         }
     }
 
     private func stateChanged() {
         onChange?()
-        updatePill()
+        // Several changes in a row, such as from recording to transcribing, are one change for the pill.
+        // Otherwise it would start to disappear in between.
+        guard !pillUpdateIsDue else { return }
+        pillUpdateIsDue = true
+        Task {
+            pillUpdateIsDue = false
+            updatePill()
+        }
     }
 
     private func updatePill() {
@@ -379,7 +406,7 @@ final class DictationController: ObservableObject {
                 text: preview?.text)
         }
         if let message { return message }
-        return pending.isEmpty ? .hidden : .transcribing
+        return pending.isEmpty && !isClosing ? .hidden : .transcribing
     }
 
     static func time(after duration: TimeInterval) -> PillState.Time? {

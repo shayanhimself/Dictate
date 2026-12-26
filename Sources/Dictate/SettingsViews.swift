@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 /// SwiftUI's `@State`, written this way because recent SDKs also have a macro of that name, which
 /// only full Xcode can expand.
-private typealias ViewState = SwiftUI.State
+typealias ViewState = SwiftUI.State
 
 struct GeneralSettings: View {
     @ObservedObject var controller: DictationController
