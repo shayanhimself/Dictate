@@ -9,11 +9,11 @@ Needs Apple Silicon and macOS 14 or later.
 
 Every model is open and runs on your Mac.
 
-| Layer | Model | Runs with | Size | Licence | Status |
-|---|---|---|---|---|---|
-| Speech to text | [Parakeet Ultra](https://huggingface.co/FluidInference/parakeet-ultra-coreml) | [FluidAudio](https://github.com/FluidInference/FluidAudio) (Core ML) | ~615 MB | CC-BY-4.0 | In use |
-| Custom words (optional, for names it mishears) | [Parakeet CTC 110M](https://huggingface.co/FluidInference/parakeet-ctc-110m-coreml) | FluidAudio (Core ML) | ~100 MB | CC-BY-4.0 | Planned; used only if you add words |
-| Cleanup (fillers, repeats, self-corrections) | [Qwen3.5 2B](https://huggingface.co/Qwen/Qwen3.5-2B) or [4B](https://huggingface.co/Qwen/Qwen3.5-4B), 4-bit | [llama.cpp](https://github.com/ggml-org/llama.cpp), inside the app | ~1.3 or ~2.7 GB | Apache-2.0 | Maybe later |
+| Layer | Model | Runs with | Parameters | Download | Licence | Status |
+|---|---|---|---|---|---|---|
+| Speech to text | [Parakeet Ultra](https://huggingface.co/FluidInference/parakeet-ultra-coreml) | [FluidAudio](https://github.com/FluidInference/FluidAudio) (Core ML) | 0.6 billion | ~615 MB | CC-BY-4.0 | In use |
+| Custom words (optional, for names it mishears) | [Parakeet CTC 110M](https://huggingface.co/FluidInference/parakeet-ctc-110m-coreml) | FluidAudio (Core ML) | 0.11 billion | ~100 MB | CC-BY-4.0 | Planned; used only if you add words |
+| Cleanup (fillers, repeats, self-corrections) | [Qwen3.5 2B](https://huggingface.co/Qwen/Qwen3.5-2B) or [4B](https://huggingface.co/Qwen/Qwen3.5-4B), 4-bit | [llama.cpp](https://github.com/ggml-org/llama.cpp), inside the app | 2 or 4 billion | ~1.3 or ~2.7 GB | Apache-2.0 | Maybe later |
 
 ## Build
 
