@@ -1,9 +1,19 @@
 # Dictate
 
 Hold **Right ⌘** in any Mac app, speak, let go: the text appears at your cursor.
-Speech recognition (Parakeet Ultra) runs inside the app. No account, no server.
+Speech recognition runs inside the app. No account, no server. Data stays local.
 
 Needs Apple Silicon and macOS 14 or later.
+
+## Models
+
+Every model is open and runs on your Mac.
+
+| Layer | Model | Runs with | Size | Licence | Status |
+|---|---|---|---|---|---|
+| Speech to text | [Parakeet Ultra](https://huggingface.co/FluidInference/parakeet-ultra-coreml) | [FluidAudio](https://github.com/FluidInference/FluidAudio) (Core ML) | ~615 MB | CC-BY-4.0 | In use |
+| Custom words (optional, for names it mishears) | [Parakeet CTC 110M](https://huggingface.co/FluidInference/parakeet-ctc-110m-coreml) | FluidAudio (Core ML) | ~100 MB | CC-BY-4.0 | Planned; used only if you add words |
+| Cleanup (fillers, repeats, self-corrections) | [Qwen3.5 2B](https://huggingface.co/Qwen/Qwen3.5-2B) or [4B](https://huggingface.co/Qwen/Qwen3.5-4B), 4-bit | [llama.cpp](https://github.com/ggml-org/llama.cpp), inside the app | ~1.3 or ~2.7 GB | Apache-2.0 | Maybe later |
 
 ## Build
 
