@@ -3,3 +3,5 @@ dist/
 .DS_Store
 specs/
 .vscode/
+# Your own voice
+Tests/CustomWords/recordings/

@@ -3,7 +3,7 @@ import AppKit
 
 /// Runs dictation from key press to paste, and holds the state shown by the menu and the pill.
 @MainActor
-final class DictationController {
+final class DictationController: ObservableObject {
     private static let maximumRecording: TimeInterval = 600
     /// Show the elapsed time after this long.
     private static let elapsedDelay: TimeInterval = 30
@@ -14,7 +14,7 @@ final class DictationController {
 
     enum ModelState { case loading(Double?), ready, failed(String) }
 
-    /// What a press of Right Command started.
+    /// What a press of the dictate key started.
     private struct Session {
         /// Why nothing is being recorded, if dictation is not possible yet.
         let blockedReason: String?
@@ -29,7 +29,7 @@ final class DictationController {
     /// Called when the pill may have changed, and regularly while it moves.
     var onPillUpdate: ((PillState, Float) -> Void)?
 
-    private(set) var modelState = ModelState.loading(nil) { didSet { onChange?() } }
+    @Published private(set) var modelState = ModelState.loading(nil) { didSet { onChange?() } }
     /// The outcome of the last dictation, if it needs explaining.
     private(set) var notice: String? { didSet { onChange?() } }
     private(set) var lastText: String? { didSet { onChange?() } }
@@ -38,9 +38,38 @@ final class DictationController {
     var microphoneAllowed: Bool { AVCaptureDevice.authorizationStatus(for: .audio) == .authorized }
 
     private let transcriber = Transcriber()
+    private var loading: Task<Void, Never>?
     private let recorder = AudioRecorder()
     private let hotkey = HotkeyMonitor()
+    let customWords = CustomWords()
 
+    // MARK: Settings
+
+    @Published var dictateKey =
+        UserDefaults.standard.string(forKey: "dictateKey").flatMap(DictateKey.init) ?? .rightCommand
+    {
+        didSet {
+            UserDefaults.standard.set(dictateKey.rawValue, forKey: "dictateKey")
+            // The new key could not finish a recording that the old one started.
+            finish()
+            hotkey.key = dictateKey
+            onChange?()
+        }
+    }
+    @Published var allowsHandsFree = UserDefaults.standard.object(forKey: "allowsHandsFree") as? Bool ?? true {
+        didSet {
+            UserDefaults.standard.set(allowsHandsFree, forKey: "allowsHandsFree")
+            hotkey.allowsHandsFree = allowsHandsFree
+            onChange?()
+        }
+    }
+    /// Nil for the system default.
+    @Published var microphoneID = UserDefaults.standard.string(forKey: "microphoneID") {
+        didSet {
+            UserDefaults.standard.set(microphoneID, forKey: "microphoneID")
+            recorder.microphoneID = microphoneID
+        }
+    }
     /// Shows the words in the pill while you speak.
     var showsLiveText = UserDefaults.standard.object(forKey: "showLiveText") as? Bool ?? true {
         didSet {
@@ -64,12 +93,16 @@ final class DictationController {
     private var messageTimeout: Task<Void, Never>?
 
     func start() {
+        hotkey.key = dictateKey
+        hotkey.allowsHandsFree = allowsHandsFree
+        recorder.microphoneID = microphoneID
         hotkey.onEvent = { [weak self] in self?.handle($0) }
         recorder.onInterrupted = { [weak self] in
             self?.hotkey.reset()
             self?.finish()
         }
         loadModel()
+        customWords.start()
         Task {
             _ = await AVCaptureDevice.requestAccess(for: .audio)
             onChange?()
@@ -80,8 +113,10 @@ final class DictationController {
     // MARK: Setup
 
     func loadModel() {
+        // A download that is still trying must not report its failure after an import has worked.
+        loading?.cancel()
         modelState = .loading(nil)
-        Task {
+        loading = Task {
             do {
                 try await transcriber.load { fraction in
                     Task { @MainActor in
@@ -89,11 +124,61 @@ final class DictationController {
                         self.modelState = .loading(fraction)
                     }
                 }
-                modelState = .ready
+                if !Task.isCancelled { modelState = .ready }
             } catch {
-                modelState = .failed(error.localizedDescription)
+                if !Task.isCancelled { modelState = .failed(error.localizedDescription) }
             }
         }
+    }
+
+    /// Imports every complete model in a folder.
+    /// - Returns: what happened, for the settings window.
+    func importModels(from folder: URL) async -> String {
+        let contents = SpeechModel.find(in: folder)
+        var report: [String] = []
+        for model in SpeechModel.allCases {
+            if let source = contents.complete[model] {
+                // Stop a download, which writes to the same folder.
+                switch model {
+                case .transcription: loading?.cancel()
+                case .customWords: customWords.unload()
+                }
+                defer { reload(model) }
+                do {
+                    try await model.install(from: source, to: model.downloadFolder)
+                    report.append("\(model.name) imported.")
+                } catch {
+                    report.append(error.localizedDescription)
+                }
+            } else if let missing = contents.missing[model] {
+                report.append("\(model.name) was not imported. Missing:\n" + missing.joined(separator: "\n"))
+            }
+        }
+        guard report.isEmpty else { return report.joined(separator: "\n\n") }
+        let expected = SpeechModel.allCases.map { "\($0.name):\n" + $0.requiredFiles.joined(separator: "\n") }
+        return "No model found in “\(folder.lastPathComponent)”.\n\n" + expected.joined(separator: "\n\n")
+    }
+
+    func reload(_ model: SpeechModel) {
+        switch model {
+        case .transcription:
+            loadModel()
+        case .customWords:
+            customWords.unload()
+            customWords.reload()
+        }
+    }
+
+    func delete(_ model: SpeechModel) async throws {
+        switch model {
+        case .transcription:
+            loading?.cancel()
+            await transcriber.unload()
+            modelState = .failed("Not installed")
+        case .customWords:
+            customWords.unload()
+        }
+        try model.delete()
     }
 
     /// Key events arrive only when the monitor is installed after access is granted.
@@ -233,7 +318,9 @@ final class DictationController {
     private func transcribeAndInsert(_ recording: [AudioSegment], id: UUID) async {
         do {
             try Task.checkCancellation()
-            let text = try await transcriber.transcribe(recording)
+            let transcript = try await transcriber.transcribe(recording)
+            try Task.checkCancellation()
+            let text = await customWords.correct(transcript)
             try Task.checkCancellation()
             guard !text.isEmpty else {
                 report("No speech heard")
@@ -284,11 +371,12 @@ final class DictationController {
     }
 
     private var pillState: PillState {
-        // Wait for the minimum hold, so that normal Right Command shortcuts do not flash the pill.
+        // Wait for the minimum hold, so that normal shortcuts with the key do not flash the pill.
         if let session, session.isHandsFree || session.duration >= HotkeyStateMachine.minimumHold {
             if let reason = session.blockedReason { return .message(reason) }
             return .listening(
-                isHandsFree: session.isHandsFree, time: Self.time(after: session.duration), text: preview?.text)
+                finishKey: session.isHandsFree ? dictateKey : nil, time: Self.time(after: session.duration),
+                text: preview?.text)
         }
         if let message { return message }
         return pending.isEmpty ? .hidden : .transcribing

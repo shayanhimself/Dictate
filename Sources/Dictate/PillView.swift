@@ -7,8 +7,9 @@ enum PillState: Equatable {
     static let copiedText = "Copied. Press ⌘V to paste"
 
     case hidden
+    /// `finishKey` is the key to tap in hands-free mode, or nil during a hold.
     /// `text` is nil when live text is off.
-    case listening(isHandsFree: Bool, time: Time?, text: PreviewText?)
+    case listening(finishKey: DictateKey?, time: Time?, text: PreviewText?)
     case transcribing
     case copied
     case message(String)
@@ -61,14 +62,14 @@ struct PillView: View {
         switch model.state {
         case .hidden:
             EmptyView()
-        case .listening(let isHandsFree, let time, let text):
+        case .listening(let finishKey, let time, let text):
             HStack(spacing: 12) {
                 bars
                 if let text, !text.isEmpty {
                     liveText(text)
                     VStack(alignment: .trailing, spacing: 3) {
                         if let time { timeLabel(time) }
-                        if isHandsFree { Text("Tap Right ⌘ to finish") }
+                        if let finishKey { Text("Tap \(finishKey.name) to finish") }
                     }
                     .font(.system(size: 12))
                     .foregroundStyle(softColor)
@@ -76,7 +77,7 @@ struct PillView: View {
                 } else {
                     if text != nil { Text("Listening").foregroundStyle(softColor) }
                     if let time { timeLabel(time).foregroundStyle(softColor) }
-                    if isHandsFree { Text("Tap Right ⌘ to finish").foregroundStyle(softColor) }
+                    if let finishKey { Text("Tap \(finishKey.name) to finish").foregroundStyle(softColor) }
                 }
             }
         case .transcribing:

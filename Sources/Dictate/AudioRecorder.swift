@@ -6,7 +6,7 @@ struct AudioSegment: Sendable {
     let sampleRate: Double
 }
 
-/// Records the default microphone into memory as mono samples. Nothing is written to disk.
+/// Records the microphone into memory as mono samples. Nothing is written to disk.
 ///
 /// The tap callback runs on an audio thread, so what it writes is guarded by a lock.
 final class AudioRecorder: @unchecked Sendable {
@@ -17,6 +17,9 @@ final class AudioRecorder: @unchecked Sendable {
 
     /// The microphone went away and could not be replaced. `stop()` still returns what was recorded.
     @MainActor var onInterrupted: (() -> Void)?
+
+    /// The chosen microphone's `AVCaptureDevice.uniqueID`, or nil for the system default.
+    @MainActor var microphoneID: String?
 
     private let lock = NSLock()
     /// More than one if the microphone changed during the recording.
@@ -64,6 +67,10 @@ final class AudioRecorder: @unchecked Sendable {
         // A new engine each time picks up the current default microphone.
         let engine = AVAudioEngine()
         let input = engine.inputNode
+        // Fall back to the default while the chosen microphone is not connected.
+        if let microphoneID, let device = Self.audioDevice(withID: microphoneID) {
+            try input.auAudioUnit.setDeviceID(device)
+        }
         let format = input.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0 else { throw RecorderError.noInput }
         lock.withLock { segments.append(AudioSegment(samples: [], sampleRate: format.sampleRate)) }
@@ -121,6 +128,21 @@ final class AudioRecorder: @unchecked Sendable {
             segments[segments.count - 1].samples += mono
             latestLevel = level
         }
+    }
+
+    static func audioDevice(withID id: String) -> AudioDeviceID? {
+        var address = AudioObjectPropertyAddress(
+            mSelector: kAudioHardwarePropertyTranslateUIDToDevice, mScope: kAudioObjectPropertyScopeGlobal,
+            mElement: kAudioObjectPropertyElementMain)
+        var uid = id as CFString
+        var device = AudioDeviceID(kAudioObjectUnknown)
+        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+        let status = withUnsafePointer(to: &uid) {
+            AudioObjectGetPropertyData(
+                AudioObjectID(kAudioObjectSystemObject), &address,
+                UInt32(MemoryLayout<CFString>.size), $0, &size, &device)
+        }
+        return status == noErr && device != kAudioObjectUnknown ? device : nil
     }
 
     static func level(of samples: [Float]) -> Float {

@@ -24,7 +24,7 @@ struct HotkeyStateMachine {
         case held(since: TimeInterval, isSecondTap: Bool)
         case waitingForSecondTap(since: TimeInterval)
         case handsFree
-        /// Right Command is down during hands-free: either the finishing tap or a shortcut.
+        /// The dictate key is down during hands-free: either the finishing tap or a shortcut.
         case handsFreePressed
     }
 
@@ -32,6 +32,8 @@ struct HotkeyStateMachine {
     static let minimumHold: TimeInterval = 0.3
     static let maximumTapGap: TimeInterval = 0.4
 
+    /// When off, a double tap is just two taps.
+    var allowsHandsFree = true
     private var state = State.idle
 
     mutating func reset() { state = .idle }
@@ -46,7 +48,7 @@ struct HotkeyStateMachine {
             state = .held(since: time, isSecondTap: false)
             return .pressed
         case (.waitingForSecondTap(let since), .down):
-            state = .held(since: time, isSecondTap: time - since < Self.maximumTapGap)
+            state = .held(since: time, isSecondTap: allowsHandsFree && time - since < Self.maximumTapGap)
             return .pressed
         case (.waitingForSecondTap, .otherInput):
             state = .idle

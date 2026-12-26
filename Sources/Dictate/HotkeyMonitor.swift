@@ -1,20 +1,28 @@
 import AppKit
 import Carbon.HIToolbox
 
-/// Watches Right Command and Esc in any app.
+/// Watches the dictate key and Esc in any app.
 ///
 /// It only observes events and never blocks them, so shortcuts such as
 /// Right Command + C keep working. macOS delivers these events only after the
 /// user allows Accessibility.
 @MainActor
 final class HotkeyMonitor {
-    private static let rightCommandKeyCode = UInt16(kVK_RightCommand)
-    /// Device-specific bit for the right Command key (NX_DEVICERCMDKEYMASK).
-    private static let rightCommandBit: UInt = 0x10
     /// How long the key must look released, with no release event, before we believe it was missed.
     private static let missedReleaseDelay: TimeInterval = 0.25
 
     var onEvent: ((HotkeyStateMachine.Output) -> Void)?
+    var key = DictateKey.rightCommand {
+        didSet {
+            isDown = false
+            looksReleasedSince = nil
+            reset()
+        }
+    }
+    var allowsHandsFree: Bool {
+        get { machine.allowsHandsFree }
+        set { machine.allowsHandsFree = newValue }
+    }
     private var machine = HotkeyStateMachine()
     private var monitors: [Any] = []
 
@@ -48,42 +56,41 @@ final class HotkeyMonitor {
         guard isDown else { return }
         if sawOtherInput { send(.otherInput, at: Self.now) }
 
-        guard !NSEvent.modifierFlags.contains(.command) else {
+        guard !NSEvent.modifierFlags.contains(key.modifier) else {
             looksReleasedSince = nil
             return
         }
         // The release event may only be queued, so give it time to arrive with its exact time.
         let since = looksReleasedSince ?? Self.now
         looksReleasedSince = since
-        if Self.now - since >= Self.missedReleaseDelay { rightCommandChanged(isDown: false, at: since) }
+        if Self.now - since >= Self.missedReleaseDelay { keyChanged(isDown: false, at: since) }
     }
 
     /// Reads the key directly. Used before Accessibility is allowed, when no events arrive.
     func pollWithoutAccess() {
-        let isDown = CGEventSource.keyState(.combinedSessionState, key: Self.rightCommandKeyCode)
-        rightCommandChanged(isDown: isDown, at: Self.now)
+        let isDown = CGEventSource.keyState(.combinedSessionState, key: key.keyCode)
+        keyChanged(isDown: isDown, at: Self.now)
     }
 
     func handle(_ event: NSEvent) {
         // Our own paste must not cancel a dictation that has already started.
         if event.cgEvent?.getIntegerValueField(.eventSourceUserData) == TextInserter.eventTag { return }
 
-        if event.type == .flagsChanged, event.keyCode == Self.rightCommandKeyCode {
-            let isDown = event.modifierFlags.rawValue & Self.rightCommandBit != 0
+        if event.type == .flagsChanged, event.keyCode == key.keyCode {
+            let isDown = event.modifierFlags.rawValue & key.deviceBit != 0
             // Two presses in a row: a release was missed, for example while the screen was locked.
-            if isDown { rightCommandChanged(isDown: false, at: event.timestamp) }
-            let others: NSEvent.ModifierFlags = [.shift, .control, .option]
-            if isDown, !event.modifierFlags.isDisjoint(with: others) { return }
-            rightCommandChanged(isDown: isDown, at: event.timestamp)
+            if isDown { keyChanged(isDown: false, at: event.timestamp) }
+            if isDown, !event.modifierFlags.isDisjoint(with: key.otherModifiers) { return }
+            keyChanged(isDown: isDown, at: event.timestamp)
         } else if event.type == .keyDown, event.keyCode == UInt16(kVK_Escape) {
             send(.escape, at: event.timestamp)
         } else {
-            // Any other key or a click means Right Command is part of a normal shortcut.
+            // Any other key or a click means the dictate key is part of a normal shortcut.
             send(.otherInput, at: event.timestamp)
         }
     }
 
-    private func rightCommandChanged(isDown: Bool, at time: TimeInterval) {
+    private func keyChanged(isDown: Bool, at time: TimeInterval) {
         guard isDown != self.isDown else { return }
         self.isDown = isDown
         looksReleasedSince = nil

@@ -52,6 +52,12 @@ import Testing
         #expect(result.suffix(5) == [nil, nil, nil, nil, .finished])
     }
 
+    @Test func handsFreeCanBeTurnedOff() {
+        var machine = HotkeyStateMachine()
+        machine.allowsHandsFree = false
+        #expect(doubleTap.map { machine.handle($0.0, at: $0.1) } == [.pressed, .cancelled, .pressed, .cancelled])
+    }
+
     @Test func escapeWorksInEveryState() {
         let paths: [[Step]] = [
             [], [(.down, 0)], [(.down, 0), (.up, 0.1)], doubleTap, doubleTap + [(.down, 5)],

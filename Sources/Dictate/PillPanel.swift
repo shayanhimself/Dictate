@@ -65,8 +65,8 @@ final class PillPanel: NSPanel {
         let text =
             switch state {
             case .hidden: ""
-            case .listening(true, _, _): "Listening. Tap Right Command to finish."
-            case .listening(false, _, _): "Listening"
+            case .listening(let key?, _, _): "Listening. Tap \(key.spokenName) to finish."
+            case .listening(nil, _, _): "Listening"
             case .transcribing: "Transcribing"
             case .copied: PillState.copiedText
             case .message(let message): message

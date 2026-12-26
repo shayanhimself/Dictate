@@ -1,0 +1,8 @@
+[
+  { "word": "Zustand" },
+  { "word": "Supabase" },
+  { "word": "Kubernetes" },
+  { "word": "Qwen", "neverReplace": ["queen"] },
+  { "word": "FluidAudio" },
+  { "word": "Vitest" }
+]

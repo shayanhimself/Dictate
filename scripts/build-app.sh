@@ -1,11 +1,14 @@
 #!/bin/bash
 # Builds dist/Dictate.app.
-#   --bundle-model   put the speech model inside the app, so it never needs the internet
-#   SIGN_IDENTITY    code-signing identity to use (default: ad-hoc)
+#   --bundle-model   put the speech models inside the app, so it never needs the internet
+#   SIGN_IDENTITY    code-signing identity to use (default: the "Dictate" certificate if there is one,
+#                    otherwise ad-hoc)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
-model="$HOME/Library/Application Support/FluidAudio/Models/parakeet-ultra"
+models="$HOME/Library/Application Support/FluidAudio/Models"
+model="$models/parakeet-ultra"
+words_model="$models/parakeet-ctc-110m-coreml"
 app=dist/Dictate.app
 
 swift build -c release
@@ -22,8 +25,24 @@ if [[ "${1:-}" == "--bundle-model" ]]; then
         exit 1
     fi
     cp -R "$model" "$app/Contents/Resources/SpeechModel"
+    if [[ -d "$words_model" ]]; then
+        cp -R "$words_model" "$app/Contents/Resources/CustomWordsModel"
+    else
+        echo "Built without the custom words model, so custom words will need a download." >&2
+        echo "To include it, download it in Dictate under Settings > Models, then build again." >&2
+    fi
 fi
 
-codesign --force --sign "${SIGN_IDENTITY:--}" "$app"
+identity="${SIGN_IDENTITY:-}"
+if [[ -z "$identity" ]]; then
+    # Not `find-identity -v`, which leaves out self-signed certificates.
+    if security find-identity -p codesigning | grep '"Dictate"' >/dev/null; then
+        identity=Dictate
+    else
+        identity=-
+        echo "No \"Dictate\" certificate, so macOS will ask for Accessibility access again. See README.md." >&2
+    fi
+fi
+codesign --force --sign "$identity" "$app"
 codesign --verify --strict "$app"
 du -sh "$app"

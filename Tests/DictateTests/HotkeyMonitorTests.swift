@@ -8,8 +8,9 @@ import Testing
     private nonisolated static let right: (code: UInt16, flag: UInt) = (54, 0x10)
     private nonisolated static let command = NSEvent.ModifierFlags.command.rawValue
 
-    private func outputs(_ events: [NSEvent]) -> [HotkeyStateMachine.Output] {
+    private func outputs(_ events: [NSEvent], key: DictateKey = .rightCommand) -> [HotkeyStateMachine.Output] {
         let monitor = HotkeyMonitor()
+        monitor.key = key
         var outputs: [HotkeyStateMachine.Output] = []
         monitor.onEvent = { outputs.append($0) }
         events.forEach(monitor.handle)
@@ -59,5 +60,33 @@ import Testing
             change(right.code, flags: right.flag, at: 60), change(right.code, flags: 0, at: 62),
         ]
         #expect(outputs(events) == [.pressed, .cancelled, .pressed, .finished])
+    }
+
+    @Test(arguments: [(DictateKey.rightOption, UInt(0x80040)), (.function, 0x800000)])
+    func otherKeysHold(key: DictateKey, flags: UInt) {
+        func change(_ flags: UInt, at time: Double) -> NSEvent {
+            NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: .init(rawValue: flags), timestamp: time,
+                windowNumber: 0, context: nil, characters: "", charactersIgnoringModifiers: "", isARepeat: false,
+                keyCode: key.keyCode)!
+        }
+        #expect(outputs([change(flags, at: 1), change(0, at: 2)], key: key) == [.pressed, .finished])
+        // With Shift it is a normal shortcut.
+        let shift = NSEvent.ModifierFlags.shift.rawValue
+        #expect(outputs([change(flags | shift, at: 1), change(shift, at: 2)], key: key) == [])
+    }
+
+    @Test func changingTheKeyWorksAtOnce() {
+        let right = Self.right
+        let monitor = HotkeyMonitor()
+        var outputs: [HotkeyStateMachine.Output] = []
+        monitor.onEvent = { outputs.append($0) }
+        monitor.key = .rightOption
+        monitor.handle(change(right.code, flags: right.flag, at: 1))
+        monitor.handle(change(right.code, flags: 0, at: 2))
+        #expect(!outputs.contains(.pressed))
+        monitor.key = .rightCommand
+        monitor.handle(change(right.code, flags: right.flag, at: 3))
+        #expect(outputs.contains(.pressed))
     }
 }

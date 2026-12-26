@@ -1,0 +1,31 @@
+# Recording name, tab, sentence. 01 to 15 contain listed words; 16 to 30 only sound like them.
+01	Move the global state into Zustand.
+02	Create a Zustand store for the settings page.
+03	Does Zustand work with server components?
+04	Connect the login form to Supabase.
+05	Add a Supabase migration for the orders table.
+06	Use Supabase for auth and Zustand for client state.
+07	Deploy the service to Kubernetes.
+08	Write a Kubernetes manifest with two replicas.
+09	Compare Qwen with the model we use now.
+10	Run Qwen locally and measure the speed.
+11	Update FluidAudio to the latest version.
+12	Read how FluidAudio splits long recordings.
+13	Rewrite these tests in Vitest.
+14	Run Vitest in watch mode.
+15	Mock the Supabase client in Vitest.
+16	She added more zest and a little salt.
+17	You stand here and I will stand there.
+18	The queen opened the new hospital.
+19	Tell me when the build is done.
+20	When did the queen visit the city?
+21	We found a super base for the walking trip.
+22	The new sofa bed arrives on Friday.
+23	Please test the login page again.
+24	This is the fittest team we ever had.
+25	The best test is the one you keep.
+26	The fluid leaked and the audio stopped.
+27	Lower the audio before the meeting starts.
+28	Can you clean the desk before lunch?
+29	The database is based on an older version.
+30	Cooper knits these sweaters by hand.

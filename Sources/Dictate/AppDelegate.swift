@@ -5,6 +5,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private let controller = DictationController()
     private let pill = PillPanel()
+    private lazy var settingsWindow = SettingsWindow(controller: controller)
 
     private var statusItem: NSStatusItem!
     private let statusLine = NSMenuItem(title: "", action: nil, keyEquivalent: "")
@@ -12,6 +13,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         title: "Copy Last Dictation", action: #selector(copyLast), keyEquivalent: "")
     private let liveTextItem = NSMenuItem(
         title: "Show Live Text", action: #selector(toggleLiveText), keyEquivalent: "")
+    private let settingsItem = NSMenuItem(
+        title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
     private let accessibilityItem = NSMenuItem(
         title: "Allow Accessibility…", action: #selector(openAccessibilitySettings), keyEquivalent: "")
     private let microphoneItem = NSMenuItem(
@@ -20,6 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         title: "Retry Loading Speech Model", action: #selector(retryLoading), keyEquivalent: "")
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        NSApp.mainMenu = .forShortcuts()
         buildMenu()
         controller.onChange = { [weak self] in self?.refresh() }
         controller.onPillUpdate = { [weak self] in self?.pill.update($0, level: $1) }
@@ -32,10 +36,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.delegate = self
         menu.autoenablesItems = false
         statusLine.isEnabled = false
-        for item in [copyLastItem, liveTextItem, accessibilityItem, microphoneItem, retryItem] { item.target = self }
+        for item in [copyLastItem, liveTextItem, settingsItem, accessibilityItem, microphoneItem, retryItem] { item.target = self }
         menu.items = [
             statusLine, .separator(), copyLastItem, liveTextItem, accessibilityItem, microphoneItem, retryItem,
-            .separator(),
+            .separator(), settingsItem,
             NSMenuItem(title: "Quit Dictate", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
         ]
         statusItem.menu = menu
@@ -60,7 +64,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             let percent = fraction.map { " \(Int($0 * 100))%" } ?? ""
             (status, symbol) = ("Preparing speech model…\(percent)", "arrow.down.circle")
         } else {
-            status = controller.notice ?? "Hold or double-tap Right ⌘ and speak"
+            status = controller.notice
+                ?? "Hold\(controller.allowsHandsFree ? " or double-tap" : "") \(controller.dictateKey.name) and speak"
         }
 
         statusLine.title = status
@@ -82,6 +87,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         refresh()
     }
 
+    @objc private func openSettings() { settingsWindow.show() }
     @objc private func retryLoading() { controller.loadModel() }
     @objc private func openAccessibilitySettings() { openPrivacySettings("Privacy_Accessibility") }
     @objc private func openMicrophoneSettings() { openPrivacySettings("Privacy_Microphone") }
