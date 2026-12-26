@@ -1,0 +1,9 @@
+Dictate uses:
+
+FluidAudio, by FluidInference. Apache License 2.0.
+https://github.com/FluidInference/FluidAudio
+
+Parakeet Ultra speech model (Core ML conversion by FluidInference, post-trained by
+Moondream from NVIDIA Parakeet TDT 0.6B v3). Creative Commons Attribution 4.0.
+https://huggingface.co/FluidInference/parakeet-ultra-coreml
+https://creativecommons.org/licenses/by/4.0/
