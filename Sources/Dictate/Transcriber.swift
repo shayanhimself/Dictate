@@ -24,17 +24,31 @@ actor Transcriber {
         try await manager.loadModels(models)
     }
 
-    /// - Parameter samples: mono audio at any sample rate.
-    func transcribe(_ samples: [Float], sampleRate: Double) async throws -> String {
-        var audio = try AudioConverter(sampleRate: Self.sampleRate).resample(samples, from: sampleRate)
+    /// - Parameter segments: consecutive parts of one recording, at any sample rates.
+    func transcribe(_ segments: [AudioSegment]) async throws -> String {
+        try await run(segments, reuse: nil).text.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// For the live preview.
+    /// - Parameter reuse: the same one for each call that starts at the same place in a growing recording.
+    func words(in segment: AudioSegment, reuse: BatchWindowReuseContext) async throws -> [PreviewWord] {
+        let timings = try await run([segment], reuse: reuse).tokenTimings ?? []
+        return buildWordTimings(from: timings).map { PreviewWord(text: $0.word, start: $0.startTime) }
+    }
+
+    private func run(_ segments: [AudioSegment], reuse: BatchWindowReuseContext?) async throws -> ASRResult {
+        var audio: [Float] = []
+        for segment in segments {
+            audio += try AudioConverter(sampleRate: Self.sampleRate)
+                .resample(segment.samples, from: segment.sampleRate)
+        }
         // The model rejects very short clips, so pad them with silence to one second.
         let minimum = Int(Self.sampleRate)
         if audio.count < minimum {
             audio += [Float](repeating: 0, count: minimum - audio.count)
         }
         var state = TdtDecoderState.make(decoderLayers: Self.version.decoderLayers)
-        let result = try await manager.transcribe(audio, decoderState: &state)
-        return result.text.trimmingCharacters(in: .whitespacesAndNewlines)
+        return try await manager.transcribe(audio, decoderState: &state, reuse: reuse)
     }
 }
 
@@ -45,7 +59,7 @@ func transcribeFile(_ url: URL) async throws {
     let loadTime = try await clock.measure { try await transcriber.load { _ in } }
     var text = ""
     let runTime = try await clock.measure {
-        text = try await transcriber.transcribe(samples, sampleRate: Transcriber.sampleRate)
+        text = try await transcriber.transcribe([AudioSegment(samples: samples, sampleRate: Transcriber.sampleRate)])
     }
     print(text)
     let seconds = Double(samples.count) / Transcriber.sampleRate

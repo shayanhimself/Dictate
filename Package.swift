@@ -12,6 +12,16 @@ let package = Package(
         .executableTarget(
             name: "Dictate",
             dependencies: [.product(name: "FluidAudio", package: "FluidAudio")]
-        )
+        ),
+        .testTarget(
+            name: "DictateTests",
+            dependencies: ["Dictate"],
+            // Command Line Tools keep the Swift Testing macros where SwiftPM does not look.
+            swiftSettings: [
+                .unsafeFlags([
+                    "-plugin-path", "/Library/Developer/CommandLineTools/usr/lib/swift/host/plugins/testing",
+                ])
+            ]
+        ),
     ]
 )

@@ -10,6 +10,11 @@ enum TextInserter {
     private static let transientType = NSPasteboard.PasteboardType("org.nspasteboard.TransientType")
     private static let vKeyCode = CGKeyCode(kVK_ANSI_V)
 
+    /// Marks our own key events, so that the hotkey monitor can ignore them.
+    static let eventTag: Int64 = 0x4469_6374
+    /// When we last pasted, in system uptime.
+    private(set) static var lastPasteTime: TimeInterval = 0
+
     static func insert(_ text: String) async -> Outcome {
         // Secure input is on while a password field has focus. Never type there.
         guard !IsSecureEventInputEnabled(), AXIsProcessTrusted() else {
@@ -25,9 +30,11 @@ enum TextInserter {
         let ourChange = pasteboard.changeCount
 
         let source = CGEventSource(stateID: .privateState)
+        lastPasteTime = ProcessInfo.processInfo.systemUptime
         for keyDown in [true, false] {
             let event = CGEvent(keyboardEventSource: source, virtualKey: vKeyCode, keyDown: keyDown)
             event?.flags = .maskCommand
+            event?.setIntegerValueField(.eventSourceUserData, value: eventTag)
             event?.post(tap: .cghidEventTap)
         }
 
