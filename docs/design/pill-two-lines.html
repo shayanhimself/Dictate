@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dictate: floating pill design</title>
+<!--
+  An earlier design, replaced by pill.html. A sketch in HTML.
+  Sizes are in points. Accent is orange: NSColor.systemOrange. Never red.
+-->
+<style>
+:root{color-scheme:light dark;--page:#ececec;--pill:#ffffff;--line:rgba(0,0,0,.16);--text:#1c1c1e;--soft:#6b6b70;--accent:#ff9500}
+@media (prefers-color-scheme:dark){:root{--page:#1a1a1c;--pill:#303032;--line:rgba(255,255,255,.16);--text:#f2f2f4;--soft:#a5a5ab;--accent:#ff9f0a}}
+body{margin:0;padding:32px 20px;background:var(--page);color:var(--text);font:14px/22px -apple-system,system-ui,sans-serif}
+main{max-width:640px;margin:auto}
+.stage{min-height:110px;display:flex;align-items:flex-end;justify-content:center}
+.pill{box-sizing:border-box;display:inline-flex;align-items:center;gap:12px;max-width:100%;padding:11px 16px;background:var(--pill);border:.5px solid var(--line);border-radius:22px}
+.wide{width:440px}
+.text{flex:1;min-width:0;max-height:44px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end}
+.soft{color:var(--soft)}
+.meta{color:var(--soft);font-size:12px;line-height:18px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.bars{display:flex;align-items:center;gap:3px;height:22px;flex:none}
+.bars i{width:3px;height:16px;border-radius:2px;background:var(--accent);animation:bar .9s ease-in-out infinite alternate}
+.bars i:nth-child(2){animation-delay:-.5s}.bars i:nth-child(3){animation-delay:-.2s}.bars i:nth-child(4){animation-delay:-.7s}
+@keyframes bar{from{transform:scaleY(.3)}to{transform:scaleY(1)}}
+@media (prefers-reduced-motion:reduce){.bars i{animation:none}}
+.play{display:block;margin:14px auto 28px;font:inherit;padding:4px 14px}
+.row{display:grid;grid-template-columns:130px minmax(0,1fr);gap:16px;align-items:center;padding:12px 0;border-top:.5px solid var(--line)}
+.symbol{font-size:17px}
+</style>
+</head>
+<body>
+<main>
+  <div class="stage"><div class="pill wide">
+    <div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div class="text"><div><span id="settled">so when the session expires we should send the user back to the login page and keep the page they</span> <span id="pending" class="soft">were trying to open</span></div></div>
+    <span class="meta" id="clock">0:34</span>
+  </div></div>
+  <button class="play" id="play">Play long dictation</button>
+
+  <div class="row"><span class="soft">Just started</span><div><div class="pill"><div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div><span class="soft">Listening</span></div></div></div>
+  <div class="row"><span class="soft">Short text</span><div><div class="pill wide"><div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="text"><div>Refactor the login page <span class="soft">to use</span></div></div></div></div></div>
+  <div class="row"><span class="soft">Hands-free</span><div><div class="pill wide"><div class="bars" aria-hidden="true"><i></i><i></i><i></i><i></i></div><div class="text"><div>and keep the page they were trying to open, then add a test <span class="soft">for the expired session</span></div></div><span class="meta">2:41<br>Tap Right ⌘ to finish</span></div></div></div>
+  <div class="row"><span class="soft">Finishing</span><div><div class="pill"><span class="symbol" aria-hidden="true">◌</span><span>Transcribing</span></div></div></div>
+  <div class="row"><span class="soft">Could not paste</span><div><div class="pill"><span class="symbol" aria-hidden="true">⧉</span><span>Copied. Press ⌘V to paste</span></div></div></div>
+</main>
+<script>
+const words = "Look at the login page and find out why people get signed out after a few minutes. I think the session token is not refreshed when the tab is in the background, so when the session expires we should send the user back to the login page and keep the page they were trying to open. Then add a test for the expired session, and please do not change the design of the page itself.".split(" ");
+const el = id => document.getElementById(id);
+let count = 0, timer = null;
+function draw() {
+  const split = Math.max(0, count - 3); // the last few words are not settled yet
+  el("settled").textContent = words.slice(0, split).join(" ");
+  el("pending").textContent = words.slice(split, count).join(" ");
+  const s = Math.floor(count * 0.7);
+  el("clock").textContent = s < 30 ? "" : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+}
+function stop() { clearInterval(timer); timer = null; el("play").textContent = "Play long dictation"; }
+el("play").onclick = () => {
+  if (timer) return stop();
+  count = 0;
+  el("play").textContent = "Stop";
+  timer = setInterval(() => { count++; draw(); if (count >= words.length) stop(); }, 180);
+};
+</script>
+</body>
+</html>

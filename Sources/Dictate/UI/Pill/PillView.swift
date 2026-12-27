@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Follows the approved design in specs/design/pill.html.
+/// Follows the approved design in docs/design/pill.html.
 struct PillView: View {
     /// Room for the shadow and the halo.
     static let margin: CGFloat = 40

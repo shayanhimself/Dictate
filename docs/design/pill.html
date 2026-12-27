@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dictate: one-line pill design</title>
+<!--
+  Approved design. Replaces the two-line design in pill-two-lines.html.
+  A sketch in HTML; the app is SwiftUI. Sizes are in points. Accent is orange, never red: light orange on navy in
+  dark mode, dark orange on light blue in light mode. The app's colours are in PillColors.swift.
+
+  Motion
+    Appear    circle rises 10 pt, scales 0.92 to 1, fades in     0.2 s
+    Open      44 to 400 pt wide on the first word                spring, response 0.32, damping 0.8
+    Word      fades in; words of one update follow each other    0.25 s each, 0.09 s apart
+    Slide     line moves left so the newest word stays visible   0.45 s ease-out, edges faded 18 pt
+    Release   line returns to its start; an orange halo blooms   1.2 s, once: 0.2 in, 0.7 hold, 0.25 out
+              at both ends and slides along the edge
+    Waiting   if transcription takes longer, only the bars move  no glow
+              The text is pasted at once; only the pill waits until 0.95 s after the release
+    Done      content blurs out, pill shrinks to a check         0.13 s, then the same spring
+    Leave     blurs, fades and scales to 0.96                    0.2 s
+-->
+<style>
+@property --turn{syntax:"<angle>";inherits:true;initial-value:0deg}
+@property --fade{syntax:"<length>";inherits:false;initial-value:0px}
+:root{--page:#e9e9ea;--card:#fff;--pill:#e7effe;--disc:#f6f9ff;--line:rgba(26,33,48,.13);--text:#1a2130;--soft:#566078;--accent:#ed6900;--wide:.45;--tight:.42;--shadow:0 6px 22px rgba(0,0,0,.14);
+  --k:1;--spring:linear(0.000,0.060,0.196,0.357,0.515,0.653,0.766,0.852,0.915,0.958,0.986,1.003,1.011,1.015,1.015,1.013,1.011,1.009,1.006,1.004,1.003,1.002,1.001,1.000,1.000,1.000,1.000,1.000,1)}
+:root[data-theme=dark]{--page:#161616;--card:#1f1f20;--pill:#1a2130;--disc:#2a3347;--line:#343e54;--text:#e7effe;--soft:#9ca7bf;--accent:#ff9239;--wide:.34;--tight:.34;--shadow:0 6px 22px rgba(0,0,0,.4)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;padding:28px 20px 48px;background:var(--page);color:var(--text);font:14px/22px -apple-system,system-ui,sans-serif}
+main{max-width:660px;margin:auto}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.controls button{font:inherit;padding:4px 13px;border-radius:8px;border:.5px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+.controls button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.controls .gap{flex:1}
+.stage{position:relative;height:270px;background:var(--card);border:.5px solid var(--line);border-radius:14px;overflow:hidden}
+.field{padding:20px 22px;min-height:120px}
+.field:empty::before{content:"The text is pasted here";color:var(--soft)}
+.dock{position:absolute;inset:auto 0 34px;display:flex;justify-content:center}
+
+.shell{position:relative;width:44px;height:44px;flex:none;transition:width calc(.55s*var(--k)) var(--spring),height calc(.55s*var(--k)) var(--spring),opacity calc(.2s*var(--k)) ease-out,transform calc(.2s*var(--k)) ease-out,filter calc(.2s*var(--k)) ease-out;align-self:flex-end}
+.dock{align-items:flex-end;height:44px}
+.shell.before{opacity:0;transform:translateY(10px) scale(.92);transition:none}
+.shell.gone{opacity:0;transform:scale(.96);filter:blur(5px)}
+.shell.open{width:400px}
+.body{position:absolute;inset:0;background:var(--pill);border:.5px solid var(--line);border-radius:22px;overflow:hidden;box-shadow:var(--shadow)}
+
+/* A halo in the shape of the pill itself, in two layers: tight and bright, wide and faint. */
+.glow{position:absolute;inset:0;opacity:1;transition:opacity calc(.2s*var(--k)) ease-out}
+.done .glow{opacity:0}
+.glow i{position:absolute;border-radius:40px;overflow:hidden;opacity:0}
+.glow i:first-child{inset:-11px;filter:blur(12px);--peak:var(--wide)}
+.glow i:last-child{inset:-3px;filter:blur(5px);--peak:var(--tight)}
+/* The gradient is round, then stretched to the pill, so its light moves evenly along the edge. */
+.glow i::before{content:"";position:absolute;left:50%;top:50%;width:100px;height:100px;transform:translate(-50%,-50%) scale(4.4,.8);background:conic-gradient(from var(--turn),color-mix(in srgb,var(--accent) 7%,transparent) 0deg,color-mix(in srgb,var(--accent) 7%,transparent) 8deg,color-mix(in srgb,var(--accent) 7%,transparent) 16deg,color-mix(in srgb,var(--accent) 7%,transparent) 24deg,color-mix(in srgb,var(--accent) 7%,transparent) 32deg,color-mix(in srgb,var(--accent) 8%,transparent) 40deg,color-mix(in srgb,var(--accent) 10%,transparent) 48deg,color-mix(in srgb,var(--accent) 17%,transparent) 56deg,color-mix(in srgb,var(--accent) 33%,transparent) 64deg,color-mix(in srgb,var(--accent) 57%,transparent) 72deg,color-mix(in srgb,var(--accent) 84%,transparent) 80deg,color-mix(in srgb,var(--accent) 99%,transparent) 88deg,color-mix(in srgb,var(--accent) 94%,transparent) 96deg,color-mix(in srgb,var(--accent) 71%,transparent) 104deg,color-mix(in srgb,var(--accent) 44%,transparent) 112deg,color-mix(in srgb,var(--accent) 24%,transparent) 120deg,color-mix(in srgb,var(--accent) 13%,transparent) 128deg,color-mix(in srgb,var(--accent) 9%,transparent) 136deg,color-mix(in srgb,var(--accent) 7%,transparent) 144deg,color-mix(in srgb,var(--accent) 7%,transparent) 152deg,color-mix(in srgb,var(--accent) 7%,transparent) 160deg,color-mix(in srgb,var(--accent) 7%,transparent) 168deg,color-mix(in srgb,var(--accent) 7%,transparent) 176deg,color-mix(in srgb,var(--accent) 7%,transparent) 184deg,color-mix(in srgb,var(--accent) 7%,transparent) 192deg,color-mix(in srgb,var(--accent) 7%,transparent) 200deg,color-mix(in srgb,var(--accent) 7%,transparent) 208deg,color-mix(in srgb,var(--accent) 7%,transparent) 216deg,color-mix(in srgb,var(--accent) 9%,transparent) 224deg,color-mix(in srgb,var(--accent) 13%,transparent) 232deg,color-mix(in srgb,var(--accent) 24%,transparent) 240deg,color-mix(in srgb,var(--accent) 44%,transparent) 248deg,color-mix(in srgb,var(--accent) 71%,transparent) 256deg,color-mix(in srgb,var(--accent) 94%,transparent) 264deg,color-mix(in srgb,var(--accent) 99%,transparent) 272deg,color-mix(in srgb,var(--accent) 84%,transparent) 280deg,color-mix(in srgb,var(--accent) 57%,transparent) 288deg,color-mix(in srgb,var(--accent) 33%,transparent) 296deg,color-mix(in srgb,var(--accent) 17%,transparent) 304deg,color-mix(in srgb,var(--accent) 10%,transparent) 312deg,color-mix(in srgb,var(--accent) 8%,transparent) 320deg,color-mix(in srgb,var(--accent) 7%,transparent) 328deg,color-mix(in srgb,var(--accent) 7%,transparent) 336deg,color-mix(in srgb,var(--accent) 7%,transparent) 344deg,color-mix(in srgb,var(--accent) 7%,transparent) 352deg,color-mix(in srgb,var(--accent) 7%,transparent) 360deg)}
+.finishing .glow i{animation:bloom calc(1.2s*var(--k)) linear both}
+.finishing .glow i::before{animation:sweep calc(1.2s*var(--k)) linear both}
+.waiting .glow{display:none}
+@keyframes bloom{0%{opacity:0;animation-timing-function:ease-out}18%{opacity:var(--peak)}78%{opacity:var(--peak);animation-timing-function:ease-in-out}100%{opacity:0}}
+@keyframes sweep{from{--turn:0deg}to{--turn:104deg}}
+
+.live,.chip{position:absolute;inset:0;transition:opacity calc(.13s*var(--k)) ease-out,filter calc(.13s*var(--k)) ease-out}
+.off{opacity:0;filter:blur(5px)}
+.window{position:absolute;left:0;right:44px;top:0;bottom:0;padding:0 0 0 18px;overflow:hidden;
+  --fade:0px;transition:--fade calc(.3s*var(--k)),opacity calc(.2s*var(--k));
+  -webkit-mask-image:linear-gradient(90deg,transparent 16px,#000 calc(16px + var(--fade)),#000 calc(100% - 18px),transparent);mask-image:linear-gradient(90deg,transparent 16px,#000 calc(16px + var(--fade)),#000 calc(100% - 18px),transparent)}
+.window.scrolled{--fade:20px}
+.timed .window{right:92px}
+.left .window{right:116px}
+.line{display:inline-block;white-space:pre;line-height:43px;transition:transform calc(.45s*var(--k)) cubic-bezier(.2,.7,.2,1)}
+.word{animation:word calc(.25s*var(--k)) ease-out both}
+@keyframes word{from{opacity:0}}
+.first{opacity:0}
+.finishing .first,.first.show{opacity:1}
+.finishing .latest{opacity:0}
+.finishing .first .line{background:linear-gradient(100deg,var(--text) 42%,var(--soft) 50%,var(--text) 58%) 0/250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine calc(1.5s*var(--k)) linear infinite}
+@keyframes shine{from{background-position:100% 0}to{background-position:0 0}}
+.hint{position:absolute;left:18px;line-height:43px;color:var(--soft);white-space:nowrap;opacity:0;transition:opacity calc(.2s*var(--k))}
+.hint.show{opacity:1}
+.time{position:absolute;right:48px;line-height:43px;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums;opacity:0;transition:opacity calc(.2s*var(--k))}
+.timed .time,.left .time{opacity:1}.left .time{color:var(--accent)}
+.disc{position:absolute;right:7.5px;top:7.5px;width:28px;height:28px;border-radius:50%;background:var(--disc);display:flex;align-items:center;justify-content:center;gap:1.7px}
+.disc i{width:2px;height:16px;border-radius:1px;background:var(--accent);transform:scaleY(.17)}
+
+.chip{display:flex;align-items:center;justify-content:center;gap:8px;white-space:nowrap}
+.chip svg{width:14px;height:14px;fill:none;stroke:var(--accent);stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+kbd{font:12px/18px -apple-system,system-ui;min-width:19px;text-align:center;padding:0 4px;border:.5px solid var(--line);border-radius:5px;color:var(--soft);display:inline-block}
+
+h2{font-size:13px;font-weight:600;margin:30px 0 6px}
+.row{display:grid;grid-template-columns:150px minmax(0,1fr);gap:16px;align-items:center;padding:15px 0;border-top:.5px solid var(--line)}
+.row .shell{transition:none}.soft{color:var(--soft)}
+@media (prefers-reduced-motion:reduce){.shell,.line{transition-property:opacity}.finishing .glow i::before,.finishing .first .line{animation:none}.finishing .first .line{background:none;color:inherit}.shell.before,.shell.gone{transform:none;filter:none}}
+</style>
+</head>
+<body>
+<main>
+  <div class="controls">
+    <button data-play="hold">Hold</button><button data-play="handsfree">Hands-free</button><button data-play="long">Slow transcription</button><button data-play="copied">Could not paste</button><button data-play="silent">No speech</button>
+    <span class="gap"></span>
+    <button id="slow" aria-pressed="false">Slow motion</button><button id="theme">Light / dark</button>
+  </div>
+  <div class="stage"><div class="field" id="field"></div><div class="dock" id="dock"></div></div>
+  <h2>Every state</h2>
+  <div id="rows"></div>
+</main>
+<script>
+const root = document.documentElement, $ = id => document.getElementById(id);
+const check = '<svg viewBox="0 0 14 14"><path d="M2 7.6 5.4 11 12 3.4"/></svg>';
+const copy = '<svg viewBox="0 0 14 14"><rect x="4.6" y="4.6" width="7.9" height="7.9" rx="1.8"/><path d="M2.6 9.2A1.3 1.3 0 0 1 1.5 7.9V2.9c0-.8.6-1.4 1.4-1.4h5c.6 0 1.1.4 1.3 1"/></svg>';
+const chips = { pasted: check + "<span>Pasted</span>", copied: copy + "<span>Copied. Press</span><kbd>⌘</kbd><kbd>V</kbd><span>to paste</span>", silent: "<span>No speech heard</span>" };
+const calm = matchMedia("(prefers-reduced-motion:reduce)").matches;
+let speed = 1, run = 0;
+
+function pill() {
+  const shell = document.createElement("div");
+  shell.className = "shell";
+  shell.innerHTML = '<div class="glow"><i></i><i></i></div><div class="body"><div class="live"><div class="window latest"><span class="line"></span></div><div class="window first"><span class="line"></span></div><span class="hint">Tap Right ⌘ to finish</span><span class="time"></span><div class="disc"><i></i><i></i><i></i><i></i><i></i></div></div><div class="chip off"></div></div>';
+  const q = s => shell.querySelector(s);
+  return { shell, latest: q(".latest"), line: q(".latest .line"), first: q(".first .line"), hint: q(".hint"), time: q(".time"), live: q(".live"), chip: q(".chip"), bars: [...shell.querySelectorAll(".disc i")], shown: [], mode: "voice", loud: 0 };
+}
+/// Keeps words that did not change, so only new or corrected ones fade in.
+function setWords(p, words) {
+  let delay = 0;
+  words.forEach((w, i) => {
+    if (p.shown[i] === w) return;
+    const s = document.createElement("span");
+    s.className = "word"; s.textContent = (i ? " " : "") + w;
+    s.style.animationDelay = delay * speed + "s"; delay += .09;
+    p.line.children[i] ? p.line.children[i].replaceWith(s) : p.line.append(s);
+  });
+  while (p.line.children.length > words.length) p.line.lastChild.remove();
+  p.shown = [...words];
+  slide(p);
+}
+function slide(p) {
+  const right = p.shell.classList.contains("left") ? 116 : p.shell.classList.contains("timed") ? 92 : 44;
+  const over = Math.max(0, p.line.offsetWidth - (400 - right - 18 - 18));
+  p.line.style.transform = `translateX(${-over}px)`;
+  p.latest.classList.toggle("scrolled", over > 0);
+}
+function showChip(p, kind) {
+  p.chip.innerHTML = chips[kind];
+  const probe = document.createElement("div");
+  probe.className = "chip"; probe.style.cssText = "position:absolute;inset:auto;visibility:hidden;width:max-content";
+  probe.innerHTML = chips[kind]; document.body.append(probe);
+  const w = probe.offsetWidth + 32; probe.remove();
+  p.shell.classList.remove("open"); p.shell.classList.add("done");
+  p.live.classList.add("off");
+  p.shell.style.width = w + "px"; p.shell.style.height = "36px";
+  setTimeout(() => p.chip.classList.remove("off"), 130 * speed);
+}
+
+const text = "Look at the login page and find out why people get signed out after a few minutes, then add a test for it.".split(" ");
+// What the model returns about once a second. The last words can still change.
+const updates = [["Look", "at"], ["Look", "at", "the", "log", "in"], text.slice(0, 7), text.slice(0, 10), text.slice(0, 13), text.slice(0, 16), text.slice(0, 18), text.slice(0, 21), text];
+const active = new Set();
+
+async function play(kind) {
+  const id = ++run;
+  const wait = async s => { await new Promise(r => setTimeout(r, s * 1000 * speed)); if (id !== run) throw 0; };
+  $("dock").replaceChildren(); $("field").textContent = ""; active.clear();
+  const p = pill(); active.add(p);
+  p.shell.classList.add("before"); $("dock").append(p.shell); p.shell.offsetWidth;
+  p.shell.classList.remove("before");
+  try {
+    await wait(.5);
+    if (kind === "handsfree") { p.shell.classList.add("open"); p.hint.classList.add("show"); await wait(1.4); p.hint.classList.remove("show"); }
+    if (kind !== "silent") {
+      p.loud = 1; await wait(.5);
+      let second = 27;
+      for (const words of updates) {
+        p.shell.classList.add("open");
+        if (kind === "handsfree" && ++second >= 30) { p.time.textContent = "0:" + second; p.shell.classList.add("timed"); }
+        setWords(p, words);
+        await wait(1);
+      }
+    } else await wait(.8);
+    p.loud = 0; await wait(.4);
+    p.mode = "wave"; p.first.textContent = p.shown.join(" ");
+    p.shell.classList.remove("timed"); p.shell.classList.add("finishing");
+    await wait(kind === "long" ? 3.5 : .95);
+    if (kind === "hold" || kind === "long" || kind === "handsfree") $("field").textContent = text.join(" ");
+    showChip(p, kind === "copied" || kind === "silent" ? kind : "pasted");
+    await wait(kind === "copied" || kind === "silent" ? 2.2 : 1.2);
+    p.shell.classList.add("gone");
+  } catch (e) { if (e !== 0) throw e; }
+}
+
+const weights = [.55, .8, 1, .8, .55], levels = new WeakMap(), still = new Set();
+function drawBars(now) {
+  for (const p of [...active, ...still]) {
+    const l = levels.get(p) || [0, 0, 0, 0, 0];
+    p.bars.forEach((bar, i) => {
+      const t = now / 1000 / speed;
+      const goal = p.mode === "wave" ? .3 + .25 * Math.sin(t * 6 - i * .9)
+        : p.loud * weights[i] * (.62 + .24 * Math.sin(t * 7) + .14 * Math.sin(t * 13 + i * 1.3));
+      l[i] += (Math.max(0, goal) - l[i]) * (speed > 1 ? .06 : .22);
+      bar.style.transform = `scaleY(${.17 + .83 * Math.min(1, calm ? .5 : l[i])})`;
+    });
+    levels.set(p, l);
+  }
+  requestAnimationFrame(drawBars);
+}
+
+function row(name, set) {
+  const r = document.createElement("div"), p = pill();
+  r.className = "row"; r.innerHTML = `<span class="soft">${name}</span>`;
+  const cell = document.createElement("div"); cell.append(p.shell); r.append(cell); $("rows").append(r);
+  still.add(p); p.loud = 1; set(p);
+}
+/// Plays the halo again and again, so the state can be studied on its own.
+function replay(p) {
+  const glow = p.shell.querySelector(".glow");
+  glow.replaceChildren(document.createElement("i"), document.createElement("i"));
+  setTimeout(() => replay(p), 2200 * speed);
+}
+const open = (p, words) => { p.shell.classList.add("open"); setWords(p, words); };
+row("Just started, or live text off", () => {});
+row("First words", p => open(p, text.slice(0, 5)));
+row("Longer text", p => open(p, text.slice(0, 18)));
+row("After 30 s", p => { p.shell.classList.add("timed"); p.time.textContent = "2:41"; open(p, text.slice(0, 18)); });
+row("Last 30 s", p => { p.shell.classList.add("left"); p.time.textContent = "0:24 left"; open(p, text.slice(0, 18)); });
+row("Hands-free, before you speak", p => { p.loud = 0; p.shell.classList.add("open"); p.hint.classList.add("show"); });
+row("Key released (repeats here)", p => { p.mode = "wave"; p.first.textContent = text.join(" "); p.shell.classList.add("open", "finishing"); replay(p);  });
+row("Still transcribing", p => { p.mode = "wave"; p.first.textContent = text.join(" "); p.shell.classList.add("open", "finishing", "waiting"); });
+row("Pasted", p => showChip(p, "pasted"));
+row("Could not paste", p => showChip(p, "copied"));
+row("Problem", p => showChip(p, "silent"));
+
+document.querySelectorAll("[data-play]").forEach(b => b.onclick = () => play(b.dataset.play));
+$("slow").onclick = () => { speed = speed === 1 ? 4 : 1; root.style.setProperty("--k", speed); $("slow").setAttribute("aria-pressed", speed > 1); play("hold"); };
+$("theme").onclick = () => root.dataset.theme = root.dataset.theme === "dark" ? "light" : "dark";
+root.dataset.theme = matchMedia("(prefers-color-scheme:light)").matches ? "light" : "dark";
+requestAnimationFrame(drawBars);
+play("hold");
+</script>
+</body>
+</html>

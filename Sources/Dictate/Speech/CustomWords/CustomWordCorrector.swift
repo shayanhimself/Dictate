@@ -112,7 +112,7 @@ final class CustomWordCorrector: ObservableObject {
         let terms = words.map {
             CustomVocabularyTerm(text: $0.word, aliases: $0.aliases, neverReplace: $0.neverReplace)
         }
-        // The default thresholds fixed the most words in tests; see specs/04.
+        // The default thresholds fixed the most words in tests.
         return try await VocabularyBoostingSession(
             vocabulary: CustomVocabularyContext(terms: terms), ctcModels: models)
     }
