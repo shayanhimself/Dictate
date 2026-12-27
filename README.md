@@ -21,6 +21,7 @@ Every model is open and runs on your Mac.
 ```bash
 ./scripts/build-app.sh                 # downloads the model on first launch (about 615 MB)
 ./scripts/build-app.sh --bundle-model  # models inside the app; works with no internet
+./scripts/restart-app.sh               # quits Dictate, rebuilds it and opens it; same options
 ```
 
 The app is written to `dist/Dictate.app`. `--bundle-model` needs the model to be downloaded already.
@@ -28,9 +29,9 @@ The custom words model is included too if it is downloaded.
 
 ### Signing
 
-Without a certificate the app is signed ad-hoc, and macOS asks for Accessibility access again after each
-rebuild: remove the old Dictate entry in System Settings > Privacy & Security > Accessibility, then add
-the new one. To avoid that, make a certificate once:
+Without a certificate the app is signed ad-hoc, and it loses its Accessibility access after each rebuild:
+remove the old Dictate entry from the [page for your macOS version](#accessibility), then add the new one.
+To avoid that, make a certificate once:
 
 1. In Keychain Access, choose Certificate Assistant > Create a Certificate. Name it `Dictate`, with
    identity type Self-Signed Root and certificate type Code Signing.
@@ -50,12 +51,39 @@ open dist/Dictate.app
 ```
 
 The first build downloads FluidAudio from GitHub; the first launch downloads the model from Hugging Face.
-To update later: quit Dictate, run `git pull`, then build and open it again.
+To update later: run `git pull`, then `./scripts/restart-app.sh`.
 
 ## Permissions
 
 - **Microphone**: to hear you. Audio stays in memory and is never saved.
 - **Accessibility**: to notice Right ⌘ in other apps and to paste the text.
+
+### Accessibility
+
+The name and place of this permission depend on your macOS version (Apple menu > About This Mac). It is always
+under **System Settings > Privacy & Security**:
+
+| macOS | Page | What to do |
+|---|---|---|
+| 26 or earlier | **Accessibility** | Turn on Dictate |
+| 27.0 to 27.2 | **Device Control and Data Access** | Turn on Dictate |
+| 27.3 or later | **System & App Protection Override** | Add Dictate yourself, as below |
+
+If Dictate is not in the list, add it with **+**.
+
+On macOS 27.3 or later, the Accessibility page lists only assistive apps, such as screen readers, and macOS may not
+ask you about Dictate. To add it:
+
+1. Open **System & App Protection Override** and click **+**.
+2. Choose `Dictate.app`.
+3. Choose **Bypass System Protections** (**Override System Protections** in some versions). With **Choose Apps**,
+   Dictate may not notice its key or may not paste.
+4. Read and confirm the warnings, then enter your password.
+
+This permission is broad: it lets an app see the screen, read every key press and control other apps. Dictate uses it
+only for its key and for pasting. Access you gave before updating to 27.3 stays in place.
+
+See [Apple's guide](https://support.apple.com/en-us/149699) for more about this permission.
 
 ## Behaviour
 
@@ -112,6 +140,28 @@ The list is a JSON file, so you or an agent can edit it without opening Settings
 - Create the file if it does not exist yet.
 - Dictate uses changes as soon as the file is saved. No restart is needed.
 - If the file has a mistake, Dictate keeps using the last good list and shows the problem in **Settings > Words**.
+
+## Code
+
+One Swift module, with a folder for each part. `Tests/DictateTests` has the same folders.
+
+| Folder in `Sources/Dictate` | What it does |
+|---|---|
+| `App` | Starts the app. `AppDelegate` creates every part and connects them |
+| `CommandLine` | The `--transcribe` and `--test-words` commands |
+| `UI` | `MenuBar`, `Pill` and `Settings` |
+| `Dictation` | From key press to pasted text, and the user's settings |
+| `Hotkey` | What the dictate key's presses mean |
+| `Audio` | Records the microphone |
+| `Speech` | `Transcription`, `CustomWords`, and the `Models` they need |
+| `System` | macOS permissions, sent key presses, and file changes |
+
+Rules that keep the parts separate:
+
+- `UI` uses the other parts, but only `App` uses `UI`. `DictationController` publishes its state and events; the menu and
+  the pill observe them.
+- `Hotkey`, `Audio`, `Speech` and `System` do not use `Dictation`.
+- A part gets what it needs through its `init`. Only `AppDelegate` and the commands create the long-lived objects.
 
 ## Check the model without a microphone
 
