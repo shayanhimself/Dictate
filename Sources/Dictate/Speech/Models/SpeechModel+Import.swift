@@ -12,7 +12,7 @@ extension SpeechModel {
         case doesNotLoad(SpeechModel, String)
         var errorDescription: String? {
             switch self {
-            case .doesNotLoad(let model, let reason): "\(model.name) is damaged and was not imported: \(reason)"
+            case .doesNotLoad(let model, let reason): "\(model.name) is damaged and was not installed: \(reason)"
             }
         }
     }
@@ -53,6 +53,8 @@ extension SpeechModel {
         } catch {
             throw ImportError.doesNotLoad(self, error.localizedDescription)
         }
+        // Something else may be using the folder by now, such as an import that replaced this download.
+        try Task.checkCancellation()
         if files.fileExists(atPath: destination.path) { try files.removeItem(at: destination) }
         try files.moveItem(at: copy, to: destination)
     }

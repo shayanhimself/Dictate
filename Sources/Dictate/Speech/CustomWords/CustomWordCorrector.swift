@@ -38,9 +38,7 @@ final class CustomWordCorrector: ObservableObject {
         }
         // Until the new list is ready, keep using the one before.
         if session == nil { modelState = .loading(nil) }
-        let progress = progressHandler
-        let task = modelsTask ?? Task { try await Self.loadModels(progress: progress) }
-        modelsTask = task
+        let task = sharedModelsTask()
         Task {
             do {
                 let models = try await task.value
@@ -59,18 +57,36 @@ final class CustomWordCorrector: ObservableObject {
 
     /// Downloads the model. With an empty list it is not kept in memory.
     func download() {
-        guard list.words.isEmpty else { return reload() }
-        generation += 1
+        guard !list.words.contains(where: \.isLongEnough) else { return reload() }
+        unload()
         let current = generation
         modelState = .loading(nil)
+        // If a word is added before this is done, `prepare` carries on with the same task.
+        let task = sharedModelsTask()
         Task {
             do {
-                _ = try await CtcModels.download(progressHandler: progressHandler)
-                if current == generation { modelState = .off }
+                _ = try await task.value
+                if current == generation { unload() }
             } catch {
-                if current == generation { modelState = .failed(error.localizedDescription) }
+                guard current == generation else { return }
+                unload()
+                modelState = .failed(error.localizedDescription)
             }
         }
+    }
+
+    private func sharedModelsTask() -> Task<CtcModels, any Error> {
+        if let modelsTask { return modelsTask }
+        let task = Task { [weak self] in
+            try await Self.loadModels { fraction in
+                Task { @MainActor in
+                    guard let self, case .loading = self.modelState else { return }
+                    self.modelState = .loading(fraction)
+                }
+            }
+        }
+        modelsTask = task
+        return task
     }
 
     /// Lets go of the model's files, so that they can be replaced or deleted.
@@ -82,20 +98,12 @@ final class CustomWordCorrector: ObservableObject {
         modelState = .off
     }
 
-    private var progressHandler: ProgressHandler {
-        { [weak self] update in
-            guard case .downloading = update.phase else { return }
-            Task { @MainActor in
-                guard let self, case .loading = self.modelState else { return }
-                self.modelState = .loading(update.fractionCompleted)
-            }
-        }
-    }
-
     /// Uses the model on this Mac if there is one; otherwise downloads it.
-    nonisolated static func loadModels(progress: ProgressHandler? = nil) async throws -> CtcModels {
-        if let folder = SpeechModel.customWords.installedFolder { return try await CtcModels.loadDirect(from: folder) }
-        return try await CtcModels.downloadAndLoad(progressHandler: progress)
+    nonisolated static func loadModels(
+        progress: @escaping @Sendable (Double?) -> Void = { _ in }
+    ) async throws -> CtcModels {
+        let folder = try await SpeechModel.customWords.installedOrDownloadedFolder(progress: progress)
+        return try await CtcModels.loadDirect(from: folder)
     }
 
     nonisolated static func makeSession(

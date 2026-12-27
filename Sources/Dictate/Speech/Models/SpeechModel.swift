@@ -28,7 +28,7 @@ enum SpeechModel: CaseIterable, Sendable {
         return models.flatMap { model in parts.map { "\(model).mlmodelc/\($0)" } } + others
     }
 
-    /// Where FluidAudio downloads it to.
+    /// Where a downloaded or imported model goes.
     var downloadFolder: URL {
         switch self {
         case .transcription: AsrModels.defaultCacheDirectory(for: Transcriber.version)

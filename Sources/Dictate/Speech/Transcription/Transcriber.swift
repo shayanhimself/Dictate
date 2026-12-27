@@ -17,17 +17,9 @@ actor Transcriber {
     private let manager = AsrManager(config: .default)
 
     /// Uses the model on this Mac if there is one; otherwise downloads it.
-    func load(progress: @escaping @Sendable (Double) -> Void) async throws {
-        let models: AsrModels
-        if let folder = SpeechModel.transcription.installedFolder {
-            // Not `downloadAndLoad`, which deletes a model that fails to load and downloads it again.
-            models = try AsrModels.loadLocal(from: folder, version: Self.version)
-        } else {
-            models = try await AsrModels.downloadAndLoad(version: Self.version) { update in
-                if case .downloading = update.phase { progress(update.fractionCompleted) }
-            }
-        }
-        try await manager.loadModels(models)
+    func load(progress: @escaping @Sendable (Double?) -> Void) async throws {
+        let folder = try await SpeechModel.transcription.installedOrDownloadedFolder(progress: progress)
+        try await manager.loadModels(AsrModels.loadLocal(from: folder, version: Self.version))
     }
 
     /// Lets go of the model's files, so that they can be replaced or deleted.
