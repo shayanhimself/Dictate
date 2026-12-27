@@ -10,6 +10,8 @@ final class PillPresenter {
     private static let countdownLength: TimeInterval = 30
     private static let messageDuration: Duration = .seconds(2)
     private static let pastedDuration: Duration = .seconds(1.2)
+    /// Long enough to read, because the user has to do something.
+    private static let copiedDuration: Duration = .seconds(4)
 
     private let dictation: DictationController
     private let show: (PillState, Float) -> Void
@@ -63,8 +65,16 @@ final class PillPresenter {
                 isClosing = false
                 message = newMessage
             }
-            try? await Task.sleep(for: newMessage == .pasted ? Self.pastedDuration : Self.messageDuration)
+            try? await Task.sleep(for: Self.duration(of: newMessage))
             if !Task.isCancelled { message = nil }
+        }
+    }
+
+    private static func duration(of message: PillState) -> Duration {
+        switch message {
+        case .pasted: pastedDuration
+        case .copied: copiedDuration
+        default: messageDuration
         }
     }
 
@@ -86,7 +96,7 @@ final class PillPresenter {
         if let session = dictation.session, session.isCertain {
             if let reason = session.blockedReason { return .message(reason) }
             return .listening(
-                finishKey: session.isHandsFree ? session.key : nil, time: Self.time(after: session.duration),
+                finishKey: session.isHandsFree ? session.shortcut : nil, time: Self.time(after: session.duration),
                 text: dictation.liveText)
         }
         if let message { return message }

@@ -5,9 +5,11 @@ import SwiftUI
 
 struct GeneralSettings: View {
     @ObservedObject var settings: AppSettings
+    @ObservedObject var dictation: DictationController
     @ViewState private var loginStatus = SMAppService.mainApp.status
     @ViewState private var loginProblem: String?
     @ViewState private var microphones: [AVCaptureDevice] = []
+    @ViewState private var isAccessLimited = false
 
     var body: some View {
         Form {
@@ -30,6 +32,20 @@ struct GeneralSettings: View {
                 }
             } footer: {
                 if missingMicrophone != nil { Note("Dictate uses the system default until it is connected again.") }
+            }
+            Section {
+                LabeledContent("Paste automatically") {
+                    if dictation.pastesText {
+                        Text("On")
+                    } else {
+                        Button("Turn On…", action: allowPasting)
+                    }
+                }
+                if isAccessLimited, !dictation.pastesText {
+                    Problem("Dictate may control only some apps, which is not enough. Choose “Bypass System Protections”.")
+                }
+            } footer: {
+                Note(pasteNote)
             }
         }
         .formStyle(.grouped)
@@ -58,7 +74,34 @@ struct GeneralSettings: View {
         }
     }
 
+    private var pasteNote: String {
+        let page = "System Settings > Privacy & Security > \(Permission.accessibilityPageName)"
+        if dictation.pastesText {
+            return "Dictate pastes the text and restores the clipboard. To turn this off, remove Dictate in \(page)."
+        }
+        var note = """
+            Now Dictate copies the text, and you press ⌘V. To paste for you, it needs a broad permission, which \
+            lets an app see the screen, read every key press and control other apps. Dictate uses it only for its \
+            shortcut and for pasting.
+            """
+        if #available(macOS 27.3, *) {
+            note += " In \(page), click +, choose Dictate, then choose “Bypass System Protections”."
+        } else {
+            note += " Allow Dictate in \(page)."
+        }
+        return note
+    }
+
+    private func allowPasting() {
+        Task {
+            // Adds Dictate to the list on versions of macOS that still do that.
+            await Permission.accessibility.request()
+            Permission.accessibility.openSettings()
+        }
+    }
+
     private func refresh() {
+        isAccessLimited = Permission.isAccessibilityLimited
         loginStatus = SMAppService.mainApp.status
         microphones = AVCaptureDevice.DiscoverySession(
             deviceTypes: [.microphone, .external], mediaType: .audio, position: .unspecified

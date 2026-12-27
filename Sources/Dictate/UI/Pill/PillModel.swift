@@ -117,7 +117,7 @@ final class PillModel: ObservableObject {
         }
     }
 
-    static func hint(for key: DictateKey) -> String { "Tap \(key.name) to finish" }
+    static func hint(for key: Shortcut) -> String { "Tap \(key.name) to finish" }
 
     private static let spaceWidth = width(of: " ")
 

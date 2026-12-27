@@ -20,15 +20,19 @@ final class DictationController: ObservableObject {
     }
 
     private static let tickInterval: TimeInterval = 1.0 / 20
+    /// How often to look whether the user changed the Accessibility permission.
+    private static let accessCheckInterval: TimeInterval = 2
 
     let events = PassthroughSubject<Event, Never>()
 
-    @Published private(set) var session: DictationSession?
+    @Published private(set) var session: DictationSession? { didSet { updateIsDictating() } }
     /// Recordings being transcribed or waiting for their turn.
-    @Published private var pending: [UUID: Task<Void, Never>] = [:]
+    @Published private var pending: [UUID: Task<Void, Never>] = [:] { didSet { updateIsDictating() } }
     /// The outcome of the last dictation, if it needs explaining.
     @Published private(set) var notice: String?
     @Published private(set) var lastText: String?
+    /// Whether Dictate has the Accessibility permission. Without it the user pastes the text.
+    @Published private(set) var pastesText = false
 
     var isRecording: Bool { session != nil && session?.blockedReason == nil }
     var isTranscribing: Bool { !pending.isEmpty }
@@ -36,6 +40,14 @@ final class DictationController: ObservableObject {
     var level: Float { isRecording ? recorder.level : 0 }
     /// The words so far, or nil if live text is off.
     var liveText: [String]? { preview?.text }
+
+    /// While the user presses a new shortcut in the settings, it must not start a dictation.
+    var isChoosingShortcut = false {
+        didSet {
+            if isChoosingShortcut { finish() }
+            hotkey.isPaused = isChoosingShortcut
+        }
+    }
 
     private let settings: AppSettings
     private let models: ModelLibrary
@@ -59,16 +71,23 @@ final class DictationController: ObservableObject {
     }
 
     func start() {
-        followSettings()
         hotkey.onEvent = { [weak self] in self?.handle($0) }
         recorder.onInterrupted = { [weak self] in
             self?.hotkey.reset()
             self?.finish()
         }
+        updateAccess()
+        hotkey.start()
+        followSettings()
+        let accessTimer = Timer(timeInterval: Self.accessCheckInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updateAccess() }
+        }
+        accessTimer.tolerance = Self.accessCheckInterval / 4
+        RunLoop.main.add(accessTimer, forMode: .common)
         Task {
             await Permission.microphone.request()
-            permissionsChanged()
-            await waitForAccessibility()
+            // Permissions belong to macOS, so observers do not hear about them by themselves.
+            objectWillChange.send()
         }
     }
 
@@ -76,11 +95,7 @@ final class DictationController: ObservableObject {
 
     /// Each setting arrives once now, and again whenever it changes.
     private func followSettings() {
-        settings.$dictateKey.sink { [weak self] key in
-            // The new key could not finish a recording that the old one started.
-            self?.finish()
-            self?.hotkey.key = key
-        }.store(in: &settingsChanges)
+        settings.$shortcut.sink { [weak self] in self?.use($0) }.store(in: &settingsChanges)
         settings.$allowsHandsFree.sink { [weak self] in self?.hotkey.allowsHandsFree = $0 }
             .store(in: &settingsChanges)
         settings.$microphoneID.sink { [weak self] in self?.recorder.microphoneID = $0 }
@@ -89,24 +104,28 @@ final class DictationController: ObservableObject {
             .store(in: &settingsChanges)
     }
 
-    /// Key events arrive only when the monitor is installed after access is granted.
-    private func waitForAccessibility() async {
-        await Permission.accessibility.request()
-        while !Permission.accessibility.isGranted {
-            // Lets the pill explain why holding the key does nothing.
-            hotkey.pollWithoutAccess()
-            try? await Task.sleep(for: .milliseconds(50))
-        }
-        hotkey.start()
-        permissionsChanged()
+    private func use(_ shortcut: Shortcut) {
+        // The new shortcut could not finish a recording that the old one started.
+        finish()
+        hotkey.shortcut = shortcut
+        notice = hotkey.isRefused ? "macOS does not accept \(shortcut.name). Choose another shortcut in Settings" : nil
     }
 
-    /// Permissions belong to macOS, so observers do not hear about them by themselves.
-    private func permissionsChanged() { objectWillChange.send() }
+    /// Follows the Accessibility permission, which the user can change at any time.
+    private func updateAccess() {
+        let isGranted = Permission.accessibility.isGranted
+        guard isGranted != pastesText else { return }
+        // A dictation ends the way it began. But if the permission is gone, key events no longer arrive and
+        // pasting fails, so the dictation can only be finished without it.
+        if isGranted, session != nil || isTranscribing { return }
+        pastesText = isGranted
+        hotkey.receivesEvents = isGranted
+    }
+
+    private func updateIsDictating() { hotkey.isDictating = session != nil || isTranscribing }
 
     private var blockedReason: String? {
         if case .failed = models.transcriptionState { return "Speech model failed to load. See the Dictate menu." }
-        if !Permission.accessibility.isGranted { return "Allow Accessibility in the Dictate menu" }
         if !Permission.microphone.isGranted { return "Allow Microphone in the Dictate menu" }
         if case .loading(let fraction) = models.transcriptionState {
             return "Preparing speech model…" + (fraction.map { " \(Int($0 * 100))%" } ?? "")
@@ -143,7 +162,7 @@ final class DictationController: ObservableObject {
 
     private func begin() {
         if let blockedReason {
-            session = DictationSession(key: settings.dictateKey, blockedReason: blockedReason)
+            session = DictationSession(shortcut: settings.shortcut, blockedReason: blockedReason)
         } else {
             do {
                 // Start on key-down, not after the minimum hold, so the first word is not cut off.
@@ -157,7 +176,7 @@ final class DictationController: ObservableObject {
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiated, reason: "Dictating")
             // Created after the microphone starts, which can take a while, so that a
             // release waiting in the queue is handled before the pill appears.
-            session = DictationSession(key: settings.dictateKey, blockedReason: nil)
+            session = DictationSession(shortcut: settings.shortcut, blockedReason: nil)
         }
         let timer = Timer(timeInterval: Self.tickInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.tick() }
@@ -237,9 +256,13 @@ final class DictationController: ObservableObject {
                 return
             }
             lastText = text
+            // The permission may have been removed a moment ago.
+            updateAccess()
+            // Read before the dictation counts as over, because then it can change.
+            let pastes = pastesText
             // From here Esc is too late, and must not cut short restoring the clipboard.
             pending[id] = nil
-            await TextInserter.insert(text) { end($0) }
+            await TextInserter.insert(text, pastes: pastes) { end($0) }
         } catch {
             // Whatever the error, a cancelled dictation needs no explanation.
             if !Task.isCancelled { end(.failed("Transcription failed: \(error.localizedDescription)")) }
@@ -252,7 +275,8 @@ final class DictationController: ObservableObject {
     }
 
     private func end(_ outcome: DictationOutcome) {
-        if let explanation = outcome.explanation { notice = explanation }
+        // Without the permission, copying is what normally happens.
+        if let explanation = outcome.explanation, outcome != .copied || pastesText { notice = explanation }
         events.send(.ended(outcome))
     }
 }

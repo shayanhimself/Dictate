@@ -7,7 +7,8 @@ final class SettingsWindow: NSWindow {
     private static let size = NSSize(width: 520, height: 420)
 
     init(
-        settings: AppSettings, wordList: CustomWordList, corrector: CustomWordCorrector, models: ModelLibrary
+        settings: AppSettings, dictation: DictationController, wordList: CustomWordList,
+        corrector: CustomWordCorrector, models: ModelLibrary
     ) {
         super.init(
             contentRect: NSRect(origin: .zero, size: Self.size), styleMask: [.titled, .closable],
@@ -25,8 +26,10 @@ final class SettingsWindow: NSWindow {
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
             tabs.addTabViewItem(item)
         }
-        add("General", "gearshape", GeneralSettings(settings: settings))
-        add("Shortcut", "keyboard", ShortcutSettings(settings: settings))
+        add("General", "gearshape", GeneralSettings(settings: settings, dictation: dictation))
+        add(
+            "Shortcut", "keyboard",
+            ShortcutSettings(settings: settings, recorder: ShortcutRecorder(settings: settings, dictation: dictation)))
         add("Words", "character.book.closed", WordSettings(list: wordList, corrector: corrector))
         add("Models", "cpu", ModelSettings(models: models, corrector: corrector))
         contentViewController = tabs

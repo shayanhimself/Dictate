@@ -1,7 +1,8 @@
 /// How a dictation ended.
 enum DictationOutcome: Equatable {
     case pasted
-    /// The text is only on the clipboard, because the cursor is in a password field.
+    /// The text is only on the clipboard, because Dictate may not paste or the cursor is in
+    /// a password field.
     case copied
     case failed(String)
 

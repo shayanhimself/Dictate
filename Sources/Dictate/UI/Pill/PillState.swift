@@ -3,9 +3,9 @@ enum PillState: Equatable {
     enum Time: Equatable { case elapsed(Int), remaining(Int) }
 
     case hidden
-    /// `finishKey` is the key to tap in hands-free mode, or nil during a hold.
+    /// `finishKey` is the shortcut to tap in hands-free mode, or nil during a hold.
     /// `text` is nil when live text is off.
-    case listening(finishKey: DictateKey?, time: Time?, text: [String]?)
+    case listening(finishKey: Shortcut?, time: Time?, text: [String]?)
     case transcribing
     case pasted
     case copied

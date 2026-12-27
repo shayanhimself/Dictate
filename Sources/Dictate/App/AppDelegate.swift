@@ -10,7 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let dictation: DictationController
 
     private lazy var settingsWindow = SettingsWindow(
-        settings: settings, wordList: wordList, corrector: corrector, models: models)
+        settings: settings, dictation: dictation, wordList: wordList, corrector: corrector, models: models)
     private var statusMenu: StatusMenu?
     private var pillPresenter: PillPresenter?
 

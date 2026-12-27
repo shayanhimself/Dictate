@@ -1,10 +1,10 @@
 import Foundation
 
-/// What a press of the dictate key started.
+/// What a press of the shortcut started.
 struct DictationSession {
     static let maximumDuration: TimeInterval = 600
 
-    let key: DictateKey
+    let shortcut: Shortcut
     /// Why nothing is being recorded, if dictation is not possible yet.
     let blockedReason: String?
     let start = Date()

@@ -42,7 +42,7 @@ if [[ -z "$identity" ]]; then
         identity=Dictate
     else
         identity=-
-        echo "No \"Dictate\" certificate, so macOS will ask for Accessibility access again. See README.md." >&2
+        echo "No \"Dictate\" certificate, so automatic paste needs its permission again. See README.md." >&2
     fi
 fi
 codesign --force --sign "$identity" "$app"

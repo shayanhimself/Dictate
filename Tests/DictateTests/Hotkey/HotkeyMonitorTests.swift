@@ -10,7 +10,7 @@ import Testing
 
     private func outputs(_ events: [NSEvent], key: DictateKey = .rightCommand) -> [HotkeyStateMachine.Output] {
         let monitor = HotkeyMonitor()
-        monitor.key = key
+        monitor.shortcut = .key(key)
         var outputs: [HotkeyStateMachine.Output] = []
         monitor.onEvent = { outputs.append($0) }
         events.forEach(monitor.handle)
@@ -81,12 +81,72 @@ import Testing
         let monitor = HotkeyMonitor()
         var outputs: [HotkeyStateMachine.Output] = []
         monitor.onEvent = { outputs.append($0) }
-        monitor.key = .rightOption
+        monitor.shortcut = .key(.rightOption)
         monitor.handle(change(right.code, flags: right.flag, at: 1))
         monitor.handle(change(right.code, flags: 0, at: 2))
         #expect(!outputs.contains(.pressed))
-        monitor.key = .rightCommand
+        monitor.shortcut = .key(.rightCommand)
         monitor.handle(change(right.code, flags: right.flag, at: 3))
         #expect(outputs.contains(.pressed))
+    }
+
+    // MARK: Without the Accessibility permission
+
+    private func outputs(_ readings: [(KeyReading, Double)]) -> [HotkeyStateMachine.Output] {
+        let monitor = HotkeyMonitor()
+        var outputs: [HotkeyStateMachine.Output] = []
+        monitor.onEvent = { outputs.append($0) }
+        for (reading, time) in readings { monitor.handle(reading, at: time) }
+        return outputs
+    }
+
+    private func reading(_ isDown: Bool, otherModifiers: Bool = false, inputs: UInt32 = 0) -> KeyReading {
+        KeyReading(isDown: isDown, hasOtherModifiers: otherModifiers, inputCount: inputs)
+    }
+
+    @Test func readKeyHoldsAndDoubleTaps() {
+        #expect(outputs([(reading(true), 1), (reading(false), 2)]) == [.pressed, .finished])
+        let doubleTap = [(reading(true), 1), (reading(false), 1.1), (reading(true), 1.3), (reading(false), 1.4)]
+        #expect(outputs(doubleTap) == [.pressed, .cancelled, .pressed, .handsFreeStarted])
+    }
+
+    @Test func typingBeforeAHoldDoesNotCancelIt() {
+        #expect(outputs([(reading(true, inputs: 9), 1), (reading(false, inputs: 9), 2)]) == [.pressed, .finished])
+    }
+
+    @Test func anotherKeyOrModifierCancelsAReadKey() {
+        for other in [reading(true, inputs: 1), reading(true, otherModifiers: true)] {
+            #expect(outputs([(reading(true), 1), (other, 1.5), (reading(false, inputs: 1), 2)]) == [.pressed, .cancelled])
+        }
+        // Noticed only on release.
+        #expect(outputs([(reading(true), 1), (reading(false, inputs: 1), 2)]) == [.pressed, .cancelled])
+    }
+
+    @Test func readKeyWithAnotherModifierDoesNothing() {
+        let readings = [
+            (reading(true, otherModifiers: true), 1.0), (reading(true), 1.2), (reading(false), 2),
+        ]
+        #expect(outputs(readings) == [])
+    }
+
+    @Test func otherKeysDoNotCancelACombination() {
+        let monitor = HotkeyMonitor()
+        monitor.shortcut = .combination(KeyCombination(keyCode: 2, modifiers: [.control, .option], keyName: "D"))
+        var outputs: [HotkeyStateMachine.Output] = []
+        monitor.onEvent = { outputs.append($0) }
+        monitor.handle(key(.keyDown, 2, flags: 0, at: 1))
+        monitor.handle(change(Self.right.code, flags: Self.right.flag, at: 1.1))
+        #expect(outputs == [])
+        monitor.handle(key(.keyDown, 53, flags: 0, at: 1.2))
+        #expect(outputs == [.escaped])
+    }
+
+    @Test func keyReaderReportsARelease() async throws {
+        // Nobody holds the key during the test, so the reader finds that it was released.
+        var readings: [KeyReading] = []
+        let reader = KeyReader(.rightCommand, after: reading(true)) { reading, _ in readings.append(reading) }
+        for _ in 0..<100 where readings.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        reader.stop()
+        #expect(readings.map(\.isDown) == [false])
     }
 }

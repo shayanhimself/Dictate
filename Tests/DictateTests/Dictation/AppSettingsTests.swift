@@ -16,7 +16,7 @@ import Testing
     @Test func startsWithTheDefaults() throws {
         try withDefaults { defaults in
             let settings = AppSettings(defaults: defaults)
-            #expect(settings.dictateKey == .rightCommand)
+            #expect(settings.shortcut == .key(.rightCommand))
             #expect(settings.allowsHandsFree)
             #expect(settings.microphoneID == nil)
             #expect(settings.showsLiveText)
@@ -26,19 +26,30 @@ import Testing
     @Test func changesAreSaved() throws {
         try withDefaults { defaults in
             let settings = AppSettings(defaults: defaults)
-            settings.dictateKey = .function
+            settings.shortcut = .key(.function)
             settings.allowsHandsFree = false
             settings.microphoneID = "microphone"
             settings.showsLiveText = false
 
             let next = AppSettings(defaults: defaults)
-            #expect(next.dictateKey == .function)
+            #expect(next.shortcut == .key(.function))
             #expect(!next.allowsHandsFree)
             #expect(next.microphoneID == "microphone")
             #expect(!next.showsLiveText)
 
             next.microphoneID = nil
             #expect(AppSettings(defaults: defaults).microphoneID == nil)
+        }
+    }
+
+    @Test func combinationIsSaved() throws {
+        try withDefaults { defaults in
+            let combination = KeyCombination(keyCode: 49, modifiers: [.control, .option], keyName: "Space")
+            AppSettings(defaults: defaults).shortcut = .combination(combination)
+            #expect(AppSettings(defaults: defaults).shortcut == .combination(combination))
+
+            defaults.set("something else", forKey: "dictateKey")
+            #expect(AppSettings(defaults: defaults).shortcut == .key(.rightCommand))
         }
     }
 
@@ -50,7 +61,7 @@ import Testing
             defaults.set("microphone", forKey: "microphoneID")
             defaults.set(false, forKey: "showLiveText")
             let settings = AppSettings(defaults: defaults)
-            #expect(settings.dictateKey == .rightOption)
+            #expect(settings.shortcut == .key(.rightOption))
             #expect(!settings.allowsHandsFree)
             #expect(settings.microphoneID == "microphone")
             #expect(!settings.showsLiveText)

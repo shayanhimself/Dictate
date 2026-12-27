@@ -18,8 +18,6 @@ final class StatusMenu: NSObject {
         title: "Show Live Text", action: #selector(toggleLiveText), keyEquivalent: "")
     private let settingsItem = NSMenuItem(
         title: "Settings…", action: #selector(openSettings), keyEquivalent: ",")
-    private let accessibilityItem = NSMenuItem(
-        title: "Allow Accessibility…", action: #selector(openAccessibilitySettings), keyEquivalent: "")
     private let microphoneItem = NSMenuItem(
         title: "Allow Microphone…", action: #selector(openMicrophoneSettings), keyEquivalent: "")
     private let retryItem = NSMenuItem(
@@ -49,11 +47,11 @@ final class StatusMenu: NSObject {
         menu.delegate = self
         menu.autoenablesItems = false
         statusLine.isEnabled = false
-        for item in [copyLastItem, liveTextItem, settingsItem, accessibilityItem, microphoneItem, retryItem] {
+        for item in [copyLastItem, liveTextItem, settingsItem, microphoneItem, retryItem] {
             item.target = self
         }
         menu.items = [
-            statusLine, .separator(), copyLastItem, liveTextItem, accessibilityItem, microphoneItem, retryItem,
+            statusLine, .separator(), copyLastItem, liveTextItem, microphoneItem, retryItem,
             .separator(), settingsItem,
             NSMenuItem(title: "Quit Dictate", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"),
         ]
@@ -67,7 +65,6 @@ final class StatusMenu: NSObject {
         statusItem.button?.contentTintColor = dictation.isRecording ? PillColors.accent : nil
         copyLastItem.isEnabled = dictation.lastText != nil
         liveTextItem.state = settings.showsLiveText ? .on : .off
-        accessibilityItem.isHidden = Permission.accessibility.isGranted
         microphoneItem.isHidden = Permission.microphone.isGranted
         if case .failed = models.transcriptionState { retryItem.isHidden = false } else { retryItem.isHidden = true }
     }
@@ -78,14 +75,14 @@ final class StatusMenu: NSObject {
         if case .failed(let message) = models.transcriptionState {
             return ("Speech model failed: \(message)", "exclamationmark.triangle")
         }
-        if !Permission.microphone.isGranted || !Permission.accessibility.isGranted {
+        if !Permission.microphone.isGranted {
             return ("Permission needed", "mic.slash")
         }
         if case .loading(let fraction) = models.transcriptionState {
             let percent = fraction.map { " \(Int($0 * 100))%" } ?? ""
             return ("Preparing speech model…\(percent)", "arrow.down.circle")
         }
-        let hint = "Hold\(settings.allowsHandsFree ? " or double-tap" : "") \(settings.dictateKey.name) and speak"
+        let hint = "Hold\(settings.allowsHandsFree ? " or double-tap" : "") \(settings.shortcut.name) and speak"
         return (dictation.notice ?? hint, "mic")
     }
 
@@ -96,7 +93,6 @@ final class StatusMenu: NSObject {
     @objc private func toggleLiveText() { settings.showsLiveText.toggle() }
     @objc private func openSettings() { showSettings() }
     @objc private func retryLoading() { models.loadTranscription() }
-    @objc private func openAccessibilitySettings() { Permission.accessibility.openSettings() }
     @objc private func openMicrophoneSettings() { Permission.microphone.openSettings() }
 }
 

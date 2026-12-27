@@ -1,17 +1,39 @@
 import AVFoundation
 import AppKit
 
-/// What the user must allow in System Settings before dictation works.
+/// What the user can allow in System Settings.
 enum Permission {
-    /// To notice the dictate key in other apps and to paste.
+    /// Optional: to paste, and to notice key events in other apps.
     case accessibility
+    /// Nothing works without it.
     case microphone
 
     var isGranted: Bool {
         switch self {
-        case .accessibility: AXIsProcessTrusted()
+        case .accessibility: AXIsProcessTrusted() && Self.isTrustedForAllApps
         case .microphone: AVCaptureDevice.authorizationStatus(for: .audio) == .authorized
         }
+    }
+
+    /// Accessibility is allowed, but only for some apps. Key events then do not arrive, so it is of no use.
+    static var isAccessibilityLimited: Bool { AXIsProcessTrusted() && !isTrustedForAllApps }
+
+    /// Only macOS 27.3 and later can limit the permission to some apps.
+    private static var isTrustedForAllApps: Bool {
+        guard #available(macOS 27.3, *) else { return true }
+        // The literal values of kAXTrustedCheckOptionTargetBundleIdentifier and
+        // kAXTrustedCheckTargetAllApplications, which are only in the macOS 27.3 SDK.
+        // macOS crashes on options without the one for the prompt.
+        return AXIsProcessTrustedWithOptions(
+            ["AXTrustedCheckOptionPrompt": false, "AXTrustedCheckOptionTargetBundleIdentifier": "*"]
+                as CFDictionary)
+    }
+
+    /// The page for Accessibility under Privacy & Security in System Settings.
+    static var accessibilityPageName: String {
+        if #available(macOS 27.3, *) { return "System & App Protection Override" }
+        if #available(macOS 27.0, *) { return "Device Control and Data Access" }
+        return "Accessibility"
     }
 
     /// Shows the system's question if it has not been answered yet. The one for the microphone waits for the

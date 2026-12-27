@@ -14,7 +14,7 @@ One Swift module, with a folder for each part. `Tests/DictateTests` has the same
 | `CommandLine` | The `--transcribe` and `--test-words` commands |
 | `UI` | `MenuBar`, `Pill` and `Settings` |
 | `Dictation` | From key press to pasted text, and the user's settings |
-| `Hotkey` | What the dictate key's presses mean |
+| `Hotkey` | Notices the shortcut, and what its presses mean |
 | `Audio` | Records the microphone |
 | `Speech` | `Transcription`, `CustomWords`, and the `Models` they need |
 | `System` | macOS permissions, sent key presses, and file changes |
