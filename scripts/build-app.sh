@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds dist/Dictate.app.
+# Builds ~/Applications/Dictate.app.
 #   --bundle-model   put the speech models inside the app, so it never needs the internet
 #   SIGN_IDENTITY    code-signing identity to use (default: the "Dictate" certificate if there is one,
 #                    otherwise ad-hoc)
@@ -9,7 +9,9 @@ cd "$(dirname "$0")/.."
 models="$HOME/Library/Application Support/FluidAudio/Models"
 model="$models/parakeet-ultra"
 words_model="$models/parakeet-ctc-110m-coreml"
-app=dist/Dictate.app
+installed="$HOME/Applications/Dictate.app"
+# Put together here first, so that a failed build leaves the installed app alone.
+app=.build/Dictate.app
 
 swift build -c release
 rm -rf "$app"
@@ -45,4 +47,8 @@ if [[ -z "$identity" ]]; then
 fi
 codesign --force --sign "$identity" "$app"
 codesign --verify --strict "$app"
-du -sh "$app"
+
+mkdir -p "$(dirname "$installed")"
+rm -rf "$installed"
+mv "$app" "$installed"
+du -sh "$installed"

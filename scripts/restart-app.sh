@@ -1,5 +1,5 @@
 #!/bin/bash
-# Quits Dictate, rebuilds dist/Dictate.app and opens it.
+# Quits Dictate, rebuilds ~/Applications/Dictate.app and opens it.
 # Takes the same options as build-app.sh, such as --bundle-model.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -17,4 +17,4 @@ if pkill -x Dictate; then
 fi
 
 ./scripts/build-app.sh "$@"
-open dist/Dictate.app
+open "$HOME/Applications/Dictate.app"

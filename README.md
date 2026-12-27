@@ -1,10 +1,14 @@
 # Dictate
 
-Hold **Right ⌘** in any Mac app, speak, let go: the text appears at your cursor.
-For long dictation, double-tap Right ⌘ to talk hands-free, then tap it once to finish.
+Hold **Right ⌘** in any Mac app, speak, let go.
+
+For long dictation, **double-tap Right ⌘** to talk hands-free, then tap it once to finish.
+
 Speech recognition runs inside the app. No account, no server. Data stays local.
 
 Needs Apple Silicon and macOS 14 or later.
+
+<img src="docs/screenshots/pill.png" width="480" alt="The pill while listening, with live text, while transcribing, and after pasting">
 
 ## Models
 
@@ -12,20 +16,17 @@ Every model is open and runs on your Mac.
 
 | Layer | Model | Runs with | Parameters | Download | Licence | Status |
 |---|---|---|---|---|---|---|
-| Speech to text | [Parakeet Ultra](https://huggingface.co/FluidInference/parakeet-ultra-coreml) | [FluidAudio](https://github.com/FluidInference/FluidAudio) (Core ML) | 0.6 billion | ~615 MB | CC-BY-4.0 | In use |
-| Custom words (optional, for names it mishears) | [Parakeet CTC 110M](https://huggingface.co/FluidInference/parakeet-ctc-110m-coreml) | FluidAudio (Core ML) | 0.11 billion | ~100 MB | CC-BY-4.0 | In use, only if you add words |
-| Cleanup (fillers, repeats, self-corrections) | [Qwen3.5 2B](https://huggingface.co/Qwen/Qwen3.5-2B) or [4B](https://huggingface.co/Qwen/Qwen3.5-4B), 4-bit | [llama.cpp](https://github.com/ggml-org/llama.cpp), inside the app | 2 or 4 billion | ~1.3 or ~2.7 GB | Apache-2.0 | Maybe later |
+| Speech to text | [Parakeet Ultra](https://huggingface.co/FluidInference/parakeet-ultra-coreml) | [FluidAudio](https://github.com/FluidInference/FluidAudio) (Core ML) | 0.6 billion | ~555 MB | CC-BY-4.0 | In use |
+| Custom words (optional, for names it mishears) | [Parakeet CTC 110M](https://huggingface.co/FluidInference/parakeet-ctc-110m-coreml) | FluidAudio (Core ML) | 0.11 billion | ~90 MB | CC-BY-4.0 | In use, only if you add words |
 
 ## Build
 
 ```bash
-./scripts/build-app.sh                 # downloads the model on first launch (about 615 MB)
-./scripts/build-app.sh --bundle-model  # models inside the app; works with no internet
-./scripts/restart-app.sh               # quits Dictate, rebuilds it and opens it; same options
+./scripts/build-app.sh
+./scripts/restart-app.sh  # quits Dictate, rebuilds it and opens it
 ```
 
-The app is written to `dist/Dictate.app`. `--bundle-model` needs the model to be downloaded already.
-The custom words model is included too if it is downloaded.
+The app is written to `~/Applications/Dictate.app`, replacing the one there.
 
 ### Signing
 
@@ -47,10 +48,9 @@ If they are missing, `xcode-select --install` installs them.
 git clone git@github.com:shayanhimself/Dictate.git
 cd Dictate
 ./scripts/build-app.sh
-open dist/Dictate.app
+open ~/Applications/Dictate.app
 ```
 
-The first build downloads FluidAudio from GitHub; the first launch downloads the model from Hugging Face.
 To update later: run `git pull`, then `./scripts/restart-app.sh`.
 
 ## Permissions
@@ -108,6 +108,8 @@ Right ⌘ is the default key. Settings can change it to Right ⌥ or Fn, and tur
 
 Add names that Dictate gets wrong in **Settings > Words**. With an empty list nothing extra is downloaded or run.
 
+<img src="docs/screenshots/settings-words.png" width="420" alt="The Words tab in Settings, with a list of custom words">
+
 - After Parakeet Ultra writes the text, a second model compares the audio with your words and corrects the text.
 - **Sounds like** lists other spellings to look for. **Never replace** protects ordinary words that sound
   similar, such as "queen" for "Qwen".
@@ -140,28 +142,6 @@ The list is a JSON file, so you or an agent can edit it without opening Settings
 - Create the file if it does not exist yet.
 - Dictate uses changes as soon as the file is saved. No restart is needed.
 - If the file has a mistake, Dictate keeps using the last good list and shows the problem in **Settings > Words**.
-
-## Code
-
-One Swift module, with a folder for each part. `Tests/DictateTests` has the same folders.
-
-| Folder in `Sources/Dictate` | What it does |
-|---|---|
-| `App` | Starts the app. `AppDelegate` creates every part and connects them |
-| `CommandLine` | The `--transcribe` and `--test-words` commands |
-| `UI` | `MenuBar`, `Pill` and `Settings` |
-| `Dictation` | From key press to pasted text, and the user's settings |
-| `Hotkey` | What the dictate key's presses mean |
-| `Audio` | Records the microphone |
-| `Speech` | `Transcription`, `CustomWords`, and the `Models` they need |
-| `System` | macOS permissions, sent key presses, and file changes |
-
-Rules that keep the parts separate:
-
-- `UI` uses the other parts, but only `App` uses `UI`. `DictationController` publishes its state and events; the menu and
-  the pill observe them.
-- `Hotkey`, `Audio`, `Speech` and `System` do not use `Dictation`.
-- A part gets what it needs through its `init`. Only `AppDelegate` and the commands create the long-lived objects.
 
 ## Check the model without a microphone
 
