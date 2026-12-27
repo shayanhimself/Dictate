@@ -70,7 +70,7 @@ private final class BarsView: NSView {
 
     private func updateColor() {
         effectiveAppearance.performAsCurrentDrawingAppearance {
-            for bar in bars { bar.backgroundColor = NSColor.systemOrange.cgColor }
+            for bar in bars { bar.backgroundColor = PillColors.accent.cgColor }
         }
     }
 

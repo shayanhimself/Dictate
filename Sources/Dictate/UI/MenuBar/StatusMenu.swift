@@ -64,7 +64,7 @@ final class StatusMenu: NSObject {
         let (status, symbol) = status
         statusLine.title = status
         statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Dictate: \(status)")
-        statusItem.button?.contentTintColor = dictation.isRecording ? .systemOrange : nil
+        statusItem.button?.contentTintColor = dictation.isRecording ? PillColors.accent : nil
         copyLastItem.isEnabled = dictation.lastText != nil
         liveTextItem.state = settings.showsLiveText ? .on : .off
         accessibilityItem.isHidden = Permission.accessibility.isGranted

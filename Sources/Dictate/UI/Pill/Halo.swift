@@ -54,6 +54,6 @@ struct HaloFrame: View, @MainActor Animatable {
         stops: stride(from: 0.0, through: 360, by: 8).map { angle in
             let distance = min(angle, abs(angle - 180), 360 - angle)
             let brightness = 0.07 + 0.93 * exp(-pow(distance / 23, 2))
-            return Gradient.Stop(color: PillColors.accent.opacity(brightness), location: angle / 360)
+            return Gradient.Stop(color: Color(nsColor: PillColors.accent).opacity(brightness), location: angle / 360)
         })
 }
