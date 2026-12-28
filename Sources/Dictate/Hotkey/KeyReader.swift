@@ -18,7 +18,7 @@ struct KeyReading: Equatable, Sendable {
 
     static func isDown(_ key: DictateKey) -> Bool {
         switch key {
-        case .rightCommand, .rightOption:
+        case .leftCommand, .rightCommand, .rightOption:
             // Not by key code: macOS then never reports them, and takes Right ⌘ for Left ⌘.
             UInt(CGEventSource.flagsState(.combinedSessionState).rawValue) & key.deviceBit != 0
         case .function:

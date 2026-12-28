@@ -21,12 +21,31 @@ enum Permission {
     /// Only macOS 27.3 and later can limit the permission to some apps.
     private static var isTrustedForAllApps: Bool {
         guard #available(macOS 27.3, *) else { return true }
-        // The literal values of kAXTrustedCheckOptionTargetBundleIdentifier and
-        // kAXTrustedCheckTargetAllApplications, which are only in the macOS 27.3 SDK.
-        // macOS crashes on options without the one for the prompt.
-        return AXIsProcessTrustedWithOptions(
-            ["AXTrustedCheckOptionPrompt": false, "AXTrustedCheckOptionTargetBundleIdentifier": "*"]
-                as CFDictionary)
+        // Without the option, the answer would be about any app at all.
+        guard let allApps = allAppsOption else { return false }
+        return AXIsProcessTrustedWithOptions(trustOptions(prompt: false, allApps))
+    }
+
+    /// Makes the check about all apps. Nil before macOS 27.3.
+    ///
+    /// Looked up while running, because only the macOS 27.3 SDK has these constants.
+    private static let allAppsOption: [String: String]? = {
+        func constant(_ name: String) -> String? {
+            let anyLibrary = UnsafeMutableRawPointer(bitPattern: -2)  // RTLD_DEFAULT
+            return dlsym(anyLibrary, name)?.load(as: CFString?.self) as String?
+        }
+        guard let key = constant("kAXTrustedCheckOptionTargetBundleIdentifier"),
+            let allApps = constant("kAXTrustedCheckTargetAllApplications")
+        else { return nil }
+        return [key: allApps]
+    }()
+
+    /// Always says whether to prompt, because macOS 26 crashes on options without it.
+    private static func trustOptions(prompt: Bool, _ others: [String: String]) -> CFDictionary {
+        // The literal value of kAXTrustedCheckOptionPrompt, which Swift 6 treats as unsafe shared state.
+        var options: [String: Any] = others
+        options["AXTrustedCheckOptionPrompt"] = prompt
+        return options as CFDictionary
     }
 
     /// The page for Accessibility under Privacy & Security in System Settings.
@@ -41,8 +60,7 @@ enum Permission {
     func request() async {
         switch self {
         case .accessibility:
-            // The literal value of kAXTrustedCheckOptionPrompt, which Swift 6 treats as unsafe shared state.
-            _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
+            _ = AXIsProcessTrustedWithOptions(Self.trustOptions(prompt: true, Self.allAppsOption ?? [:]))
         case .microphone:
             _ = await AVCaptureDevice.requestAccess(for: .audio)
         }

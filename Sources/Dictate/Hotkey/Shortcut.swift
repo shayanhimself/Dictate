@@ -18,6 +18,9 @@ enum Shortcut: Hashable, Sendable {
         }
     }
 
+    /// Left ⌘ is part of most shortcuts, so holding it must not start the microphone each time.
+    var needsDoubleTap: Bool { self == .key(.leftCommand) }
+
     // MARK: Stored in the settings
 
     init?(storedValue: String) {

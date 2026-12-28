@@ -82,8 +82,9 @@ final class StatusMenu: NSObject {
             let percent = fraction.map { " \(Int($0 * 100))%" } ?? ""
             return ("Preparing speech model…\(percent)", "arrow.down.circle")
         }
-        let hint = "Hold\(settings.allowsHandsFree ? " or double-tap" : "") \(settings.shortcut.name) and speak"
-        return (dictation.notice ?? hint, "mic")
+        let gesture =
+            settings.shortcut.needsDoubleTap ? "Double-tap" : settings.allowsHandsFree ? "Hold or double-tap" : "Hold"
+        return (dictation.notice ?? "\(gesture) \(settings.shortcut.name) and speak", "mic")
     }
 
     @objc private func copyLast() {

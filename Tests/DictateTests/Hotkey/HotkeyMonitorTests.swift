@@ -43,6 +43,17 @@ import Testing
         #expect(outputs(events) == [])
     }
 
+    @Test func leftCommandNeedsADoubleTap() {
+        let left = Self.left
+        func press(at time: Double) -> [NSEvent] {
+            [change(left.code, flags: left.flag, at: time), change(left.code, flags: 0, at: time + 0.1)]
+        }
+        #expect(outputs(press(at: 1) + press(at: 3), key: .leftCommand) == [])
+        let events = press(at: 1) + press(at: 1.3) + press(at: 5)
+        #expect(outputs(events, key: .leftCommand) == [.pressed, .handsFreeStarted, .finished])
+        #expect(outputs(events, key: .rightCommand) == [])
+    }
+
     @Test func shortcutCancels() {
         let right = Self.right
         let events = [

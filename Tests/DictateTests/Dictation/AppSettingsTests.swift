@@ -16,7 +16,7 @@ import Testing
     @Test func startsWithTheDefaults() throws {
         try withDefaults { defaults in
             let settings = AppSettings(defaults: defaults)
-            #expect(settings.shortcut == .key(.rightCommand))
+            #expect(settings.shortcut == .key(.leftCommand))
             #expect(settings.allowsHandsFree)
             #expect(settings.microphoneID == nil)
             #expect(settings.showsLiveText)
@@ -49,7 +49,7 @@ import Testing
             #expect(AppSettings(defaults: defaults).shortcut == .combination(combination))
 
             defaults.set("something else", forKey: "dictateKey")
-            #expect(AppSettings(defaults: defaults).shortcut == .key(.rightCommand))
+            #expect(AppSettings(defaults: defaults).shortcut == .key(.leftCommand))
         }
     }
 

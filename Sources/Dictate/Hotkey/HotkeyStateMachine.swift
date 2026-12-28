@@ -8,6 +8,7 @@ struct HotkeyStateMachine {
 
     enum Output {
         /// Start recording. It may still turn out to be a tap or a shortcut.
+        /// With `needsDoubleTap`, this is only the second press.
         case pressed
         /// The double tap is complete. The recording that began on its second press continues.
         case handsFreeStarted
@@ -25,7 +26,7 @@ struct HotkeyStateMachine {
         case waitingForSecondTap(since: TimeInterval)
         case handsFree
         /// The dictate key is down during hands-free: either the finishing tap or a shortcut.
-        case handsFreePressed
+        case handsFreePressed(since: TimeInterval)
     }
 
     /// Shorter holds are taps.
@@ -34,6 +35,8 @@ struct HotkeyStateMachine {
 
     /// When off, a double tap is just two taps.
     var allowsHandsFree = true
+    /// For a key that is used in shortcuts all day: a single press does nothing, not even start the microphone.
+    var needsDoubleTap = false
     private var state = State.idle
 
     mutating func reset() { state = .idle }
@@ -46,10 +49,11 @@ struct HotkeyStateMachine {
         switch (state, input) {
         case (.idle, .down):
             state = .held(since: time, isSecondTap: false)
-            return .pressed
+            return needsDoubleTap ? nil : .pressed
         case (.waitingForSecondTap(let since), .down):
-            state = .held(since: time, isSecondTap: allowsHandsFree && time - since < Self.maximumTapGap)
-            return .pressed
+            let isSecondTap = (allowsHandsFree || needsDoubleTap) && time - since < Self.maximumTapGap
+            state = .held(since: time, isSecondTap: isSecondTap)
+            return needsDoubleTap && !isSecondTap ? nil : .pressed
         case (.waitingForSecondTap, .otherInput):
             state = .idle
             return nil
@@ -57,22 +61,27 @@ struct HotkeyStateMachine {
         case (.held(let since, let isSecondTap), .up):
             if time - since >= Self.minimumHold {
                 state = .idle
-                return .finished
+                return needsDoubleTap && !isSecondTap ? nil : .finished
             }
             if isSecondTap {
                 state = .handsFree
                 return .handsFreeStarted
             }
             state = .waitingForSecondTap(since: time)
-            return .cancelled
-        case (.held, .otherInput):
+            return needsDoubleTap ? nil : .cancelled
+        case (.held(_, let isSecondTap), .otherInput):
             state = .idle
-            return .cancelled
+            return needsDoubleTap && !isSecondTap ? nil : .cancelled
 
         case (.handsFree, .down):
-            state = .handsFreePressed
+            state = .handsFreePressed(since: time)
             return nil
-        case (.handsFreePressed, .up):
+        case (.handsFreePressed(let since), .up):
+            // Such a key is also held for other reasons, for example to scroll or to think about a shortcut.
+            if needsDoubleTap, time - since >= Self.minimumHold {
+                state = .handsFree
+                return nil
+            }
             state = .idle
             return .finished
         case (.handsFreePressed, .otherInput):

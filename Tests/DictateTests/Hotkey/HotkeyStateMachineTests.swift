@@ -67,4 +67,44 @@ import Testing
             #expect(outputs(path + [(.escape, 6), (.up, 6.1)]).suffix(2) == [.escaped, nil])
         }
     }
+
+    // MARK: A key that needs a double tap
+
+    private func doubleTapOutputs(_ steps: [Step]) -> [HotkeyStateMachine.Output?] {
+        var machine = HotkeyStateMachine()
+        machine.needsDoubleTap = true
+        // It has no other way to start, so the setting does not apply.
+        machine.allowsHandsFree = false
+        return steps.map { machine.handle($0.0, at: $0.1) }
+    }
+
+    @Test func singlePressesDoNotEvenStartRecording() {
+        let presses: [[Step]] = [
+            [(.down, 0), (.up, 0.1)], [(.down, 0), (.up, 2)], [(.down, 0), (.otherInput, 0.1), (.up, 0.2)],
+            // ⌘C and ⌘V, quickly.
+            [(.down, 0), (.otherInput, 0.1), (.up, 0.2), (.down, 0.3), (.otherInput, 0.4), (.up, 0.5)],
+            // Taps too far apart.
+            [(.down, 0), (.up, 0.1), (.down, 0.6), (.up, 0.7)],
+        ]
+        for press in presses { #expect(doubleTapOutputs(press).allSatisfy { $0 == nil }) }
+    }
+
+    @Test func doubleTapStartsAndATapFinishes() {
+        let result = doubleTapOutputs(doubleTap + [(.down, 5), (.up, 5.1)])
+        #expect(result == [nil, nil, .pressed, .handsFreeStarted, nil, .finished])
+    }
+
+    @Test func holdingTheSecondTapRecordsUntilRelease() {
+        #expect(doubleTapOutputs([(.down, 0), (.up, 0.1), (.down, 0.3), (.up, 3)]) == [nil, nil, .pressed, .finished])
+    }
+
+    @Test func tapBeforeAShortcutIsDiscarded() {
+        let steps: [Step] = [(.down, 0), (.up, 0.1), (.down, 0.3), (.otherInput, 0.4), (.up, 0.5)]
+        #expect(doubleTapOutputs(steps) == [nil, nil, .pressed, .cancelled, nil])
+    }
+
+    @Test func holdOrShortcutDoesNotFinish() {
+        let steps: [Step] = [(.down, 5), (.up, 6), (.down, 7), (.otherInput, 7.1), (.up, 7.2), (.down, 9), (.up, 9.1)]
+        #expect(doubleTapOutputs(doubleTap + steps).suffix(7) == [nil, nil, nil, nil, nil, nil, .finished])
+    }
 }

@@ -31,7 +31,7 @@ final class AppSettings: ObservableObject {
 
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
-        shortcut = defaults.string(forKey: Key.shortcut).flatMap(Shortcut.init) ?? .key(.rightCommand)
+        shortcut = defaults.string(forKey: Key.shortcut).flatMap(Shortcut.init) ?? .key(.leftCommand)
         allowsHandsFree = defaults.object(forKey: Key.allowsHandsFree) as? Bool ?? true
         microphoneID = defaults.string(forKey: Key.microphoneID)
         showsLiveText = defaults.object(forKey: Key.showsLiveText) as? Bool ?? true

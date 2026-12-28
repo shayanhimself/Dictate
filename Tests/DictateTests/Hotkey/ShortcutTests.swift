@@ -30,7 +30,7 @@ import Testing
     }
 
     @Test(arguments: [
-        Shortcut.key(.rightCommand), .key(.function),
+        Shortcut.key(.leftCommand), .key(.rightCommand), .key(.function),
         .combination(KeyCombination(keyCode: 2, modifiers: [.control, .option], keyName: "D")),
         .combination(KeyCombination(keyCode: 117, modifiers: [.shift], keyName: "Forward Delete")),
         .combination(KeyCombination(keyCode: 96, modifiers: [], keyName: "F5")),

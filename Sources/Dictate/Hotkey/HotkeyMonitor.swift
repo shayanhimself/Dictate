@@ -53,6 +53,7 @@ final class HotkeyMonitor {
     private func startOver() {
         isDown = false
         looksReleasedSince = nil
+        machine.needsDoubleTap = shortcut.needsDoubleTap
         reset()
         connect()
     }
