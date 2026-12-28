@@ -59,9 +59,10 @@ final class StatusMenu: NSObject {
     }
 
     private func refresh() {
-        let (status, symbol) = status
+        let (status, icon) = status
         statusLine.title = status
-        statusItem.button?.image = NSImage(systemSymbolName: symbol, accessibilityDescription: "Dictate: \(status)")
+        statusItem.button?.image = icon
+        statusItem.button?.setAccessibilityLabel("Dictate: \(status)")
         statusItem.button?.contentTintColor = dictation.isRecording ? PillColors.accent : nil
         copyLastItem.isEnabled = dictation.lastText != nil
         liveTextItem.state = settings.showsLiveText ? .on : .off
@@ -69,22 +70,22 @@ final class StatusMenu: NSObject {
         if case .failed = models.transcriptionState { retryItem.isHidden = false } else { retryItem.isHidden = true }
     }
 
-    private var status: (text: String, symbol: String) {
-        if dictation.isRecording { return ("Listening…", "mic.fill") }
-        if dictation.isTranscribing { return ("Transcribing…", "ellipsis.circle") }
+    private var status: (text: String, icon: NSImage?) {
+        if dictation.isRecording { return ("Listening…", MenuBarIcon.listening) }
+        if dictation.isTranscribing { return ("Transcribing…", .symbol("ellipsis.circle")) }
         if case .failed(let message) = models.transcriptionState {
-            return ("Speech model failed: \(message)", "exclamationmark.triangle")
+            return ("Speech model failed: \(message)", .symbol("exclamationmark.triangle"))
         }
         if !Permission.microphone.isGranted {
-            return ("Permission needed", "mic.slash")
+            return ("Permission needed", .symbol("mic.slash"))
         }
         if case .loading(let fraction) = models.transcriptionState {
             let percent = fraction.map { " \(Int($0 * 100))%" } ?? ""
-            return ("Preparing speech model…\(percent)", "arrow.down.circle")
+            return ("Preparing speech model…\(percent)", .symbol("arrow.down.circle"))
         }
         let gesture =
             settings.shortcut.needsDoubleTap ? "Double-tap" : settings.allowsHandsFree ? "Hold or double-tap" : "Hold"
-        return (dictation.notice ?? "\(gesture) \(settings.shortcut.name) and speak", "mic")
+        return (dictation.notice ?? "\(gesture) \(settings.shortcut.name) and speak", MenuBarIcon.ready)
     }
 
     @objc private func copyLast() {
@@ -95,6 +96,12 @@ final class StatusMenu: NSObject {
     @objc private func openSettings() { showSettings() }
     @objc private func retryLoading() { models.loadTranscription() }
     @objc private func openMicrophoneSettings() { Permission.microphone.openSettings() }
+}
+
+extension NSImage {
+    fileprivate static func symbol(_ name: String) -> NSImage? {
+        NSImage(systemSymbolName: name, accessibilityDescription: nil)
+    }
 }
 
 extension StatusMenu: NSMenuDelegate {

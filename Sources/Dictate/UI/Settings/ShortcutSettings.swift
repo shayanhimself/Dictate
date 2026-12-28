@@ -64,8 +64,8 @@ struct ShortcutSettings: View {
     private var footer: String {
         if settings.shortcut.needsDoubleTap {
             return """
-                Double-tap it and hold the second tap, speak, and let go. Or double-tap without holding to talk \
-                hands-free, and tap it once to finish. Shortcuts with \(settings.shortcut.name) work as usual.
+                Double-tap it, speak, and tap it once to finish. You can also hold the second tap while you speak, \
+                and let go to finish. Shortcuts with \(settings.shortcut.name) work as usual.
                 """
         }
         guard case .combination(let combination) = settings.shortcut else { return "Hold it, speak, and let go." }

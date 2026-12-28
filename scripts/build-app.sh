@@ -18,7 +18,7 @@ rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp .build/release/Dictate "$app/Contents/MacOS/"
 cp Support/Info.plist "$app/Contents/"
-cp Support/NOTICE.txt "$app/Contents/Resources/"
+cp Support/NOTICE.txt Support/AppIcon.icns "$app/Contents/Resources/"
 
 if [[ "${1:-}" == "--bundle-model" ]]; then
     if [[ ! -d "$model" ]]; then
@@ -42,7 +42,7 @@ if [[ -z "$identity" ]]; then
         identity=Dictate
     else
         identity=-
-        echo "No \"Dictate\" certificate, so automatic paste needs its permission again. See README.md." >&2
+        echo "No \"Dictate\" certificate, so automatic paste needs its permission again. See docs/signing.md." >&2
     fi
 fi
 codesign --force --sign "$identity" "$app"

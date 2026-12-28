@@ -25,3 +25,8 @@ Rules that keep the parts separate:
   the pill observe them.
 - `Hotkey`, `Audio`, `Speech` and `System` do not use `Dictation`.
 - A part gets what it needs through its `init`. Only `AppDelegate` and the commands create the long-lived objects.
+
+## Icon 
+
+The app icon is drawn by a script. After changing it, run `swift scripts/make-icon.swift` to write
+`Support/AppIcon.icns` again.
