@@ -9,7 +9,7 @@ Speech recognition runs inside the app. No account, no server. Data stays local.
 
 Needs Apple Silicon and macOS 14 or later.
 
-<img src="docs/screenshots/pill.png" width="480" alt="The pill while listening, with live text, while transcribing, and after pasting">
+<img src="docs/screenshots/pill.png" width="480" alt="The pill while listening, with live text, while transcribing, and after copying">
 
 ## Models
 
